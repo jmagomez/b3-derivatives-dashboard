@@ -86,3 +86,12 @@ commitando em `data/` ao mesmo tempo é a forma mais rápida de perder históric
 - `data/` é histórico acumulado e nunca é apagado. Não editar `data/`/`docs/data/` à mão.
 - Mexer em `.github/workflows/` exige permissão de workflow (integração do GitHub app não tem).
 - Verificar sempre o conteúdo publicado após push (já houve erro de digitação em tooltip).
+
+## Convenções comuns a todos os pipelines
+
+@CONVENCOES-COMUNS.md
+
+Esse arquivo é uma cópia sincronizada de
+https://github.com/jmagomez/convencoes-claude. Não edite a cópia daqui: a
+próxima sincronização a sobrescreve sem avisar. Mude a fonte, e o workflow
+"Sincronizar convenções" traz a mudança de volta.
