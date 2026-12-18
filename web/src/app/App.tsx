@@ -145,9 +145,9 @@ export function App() {
 
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <Cabecalho />
-        {data?.frescor && (
+        {data && (
           <div className="mt-4">
-            <StaleBanner frescor={data.frescor} />
+            <StaleBanner summary={data} />
           </div>
         )}
 

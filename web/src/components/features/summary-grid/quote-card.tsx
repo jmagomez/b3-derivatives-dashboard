@@ -1,4 +1,4 @@
-import { Clock } from 'lucide-react';
+import { Clock, Minus, Repeat } from 'lucide-react';
 import type { Quote } from '@/types/dashboard';
 import { Card } from '@/components/ui/card';
 import { numero, data as fmtData, diasUteisEntre } from '@/lib/formatters';
@@ -30,6 +30,32 @@ export function QuoteCard({ quote, ancora }: Props) {
       <VariationBadge valor={quote.variation} unidade={quote.var_unit} />
 
       <div className="mt-1 text-xs text-muted">Ref.: {fmtData(quote.date)}</div>
+
+      {quote.sem_negocio && (
+        // Ajuste identico ao do pregao anterior: o contrato nao negociou. A
+        // data de referencia e de hoje e o preco e de outro dia -- sem este
+        // selo, "0,00%" parece estabilidade quando e ausencia de mercado.
+        <div
+          className="mt-1 inline-flex items-center gap-1 rounded bg-warn/10 px-1.5 py-0.5 text-xs text-warn"
+          title="O ajuste repetiu o do pregão anterior: não houve negócio neste vencimento."
+        >
+          <Minus aria-hidden className="h-3 w-3" />
+          ajuste repetido, sem negócio
+        </div>
+      )}
+
+      {quote.rolagem && (
+        // Dia de rolagem. A variacao exibida ja compara o MESMO vencimento
+        // contra o pregao anterior; o selo existe para o leitor nao estranhar
+        // o degrau no grafico, que e troca de contrato.
+        <div
+          className="mt-1 inline-flex items-center gap-1 rounded bg-accent/10 px-1.5 py-0.5 text-xs text-accent"
+          title="O vencimento de referência mudou neste pregão. A variação compara o mesmo vencimento contra o fechamento anterior dele."
+        >
+          <Repeat aria-hidden className="h-3 w-3" />
+          rolagem de vencimento
+        </div>
+      )}
 
       {defasagem > 0 && (
         // Fontes publicam em ritmos diferentes (EIA costuma ficar dias atras
