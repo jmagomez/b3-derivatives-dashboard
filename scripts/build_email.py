@@ -28,6 +28,18 @@ def fmt_date(iso):
     return s
 
 
+def ref_html(it: dict) -> str:
+    """Celula "Ref.": a data do item e, se ele estiver atras do ultimo pregao da
+    B3, o atraso em dias uteis em vermelho. `defasagem_du` vem pronto do
+    summary.json (build_site.py)."""
+    txt = fmt_date(it.get("date"))
+    n = it.get("defasagem_du") or 0
+    if n > 0:
+        rotulo = "dia útil" if n == 1 else "dias úteis"
+        return f"<span style='color:#c0392b'>{txt}<br>{n} {rotulo} atrás</span>"
+    return txt
+
+
 def mensagens_atraso(frescor: dict) -> list:
     """Mensagens de aviso para fontes com atraso acima do limite tolerado.
 
@@ -63,7 +75,7 @@ def main():
             f" <span style='color:#999;font-size:12px'>({it.get('venc') or ''})</span></td>"
             f"<td style='padding:6px 10px;border-bottom:1px solid #eee;text-align:right'>{fmt(it['value'])}</td>"
             f"<td style='padding:6px 10px;border-bottom:1px solid #eee;text-align:right;color:{color}'>{var_txt}</td>"
-            f"<td style='padding:6px 10px;border-bottom:1px solid #eee;text-align:right;color:#999;font-size:12px'>{fmt_date(it.get('date'))}</td></tr>"
+            f"<td style='padding:6px 10px;border-bottom:1px solid #eee;text-align:right;color:#999;font-size:12px'>{ref_html(it)}</td></tr>"
         )
     link = (
         f"<p><a href='{PAGES_URL}' style='color:#1a56db'>Abrir dashboard completo</a></p>"

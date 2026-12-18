@@ -22,6 +22,7 @@ CSV_OK = (
     b"RptDt;TckrSymb;ISIN;SgmtNm;MinPric;MaxPric;TradAvrgPric;LastPric;OscnPctg;"
     b"AdjstdQt;AdjstdQtTax;RefPric;TradQty;FinInstrmQty;NtlFinVol\n"
     b"2026-07-28;DI1F27;X;FUT;0;0;0;0;-0,10;100000;14,05;0;10;1000;123456\n"
+    b"2026-07-28;DOLF27;X;FUT;0;0;0;0;0,20;5500;;0;10;1000;123456\n"
 )
 PAGINA_HTML = b"<!DOCTYPE html><html><body>" + b"x" * 500 + b"</body></html>"
 
@@ -85,8 +86,8 @@ def test_csv_valido_e_parseado():
         RespFake(content=CSV_OK, ctype="text/csv"),
     )
     fut, opc = fetch_b3.fetch_day(DIA, session=sess, retries=1)
-    assert len(fut) == 1
-    linha = fut.iloc[0]
+    assert len(fut) == 2
+    linha = fut[fut["codigo"] == "DI1"].iloc[0]
     assert linha["codigo"] == "DI1" and linha["vencimento"] == "F27"
     assert linha["taxa"] == pytest.approx(14.05)
     assert linha["ajuste_atual"] == pytest.approx(100000)
