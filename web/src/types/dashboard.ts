@@ -36,6 +36,18 @@ export interface Quote {
   var_unit: VarUnit;
   /** Vencimento do contrato ("X27"); `null` para indices e spot. */
   venc: string | null;
+  /**
+   * Houve rolagem neste pregao: o vencimento em tela mudou. O salto contra o
+   * fechamento anterior da SERIE e troca de contrato, nao retorno -- por isso
+   * `variation` e calculada dentro do mesmo vencimento (build_site.py,
+   * `variacao_no_mesmo_venc`).
+   */
+  rolagem?: boolean | undefined;
+  /**
+   * O ajuste repetiu o do pregao anterior: o contrato nao negociou. A data de
+   * referencia e a de hoje; o preco e eco de outro dia.
+   */
+  sem_negocio?: boolean | undefined;
 }
 
 /** Ponto de uma serie historica. Liquidez so existe para contratos da B3. */
