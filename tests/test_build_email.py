@@ -100,3 +100,36 @@ def test_fontes_py_e_a_unica_definicao_de_limites():
 
     assert set(fontes.FONTES) >= {"b3", "bcb", "eia", "markets", "btc"}
     assert not hasattr(build_email, "LIMITES") and not hasattr(build_email, "NOMES")
+
+
+# --------------------------------------------------------------------------- #
+# marcas da coluna "Ref.": o que a data sozinha nao conta
+# --------------------------------------------------------------------------- #
+class TestRefHtml:
+    def test_data_em_dia_sai_limpa(self):
+        assert build_email.ref_html({"date": "2026-12-17"}) == "17/12/2026"
+
+    def test_fonte_atrasada_traz_a_idade_em_dias_uteis(self):
+        html = build_email.ref_html({"date": "2026-12-15", "defasagem_du": 2})
+        assert "2 dias úteis atrás" in html
+
+    def test_ajuste_repetido_e_marcado(self):
+        """O caso do boi gordo em 12/2026: contrato em vencimento, sem negocio,
+        ajuste herdado do pregao anterior e variacao +0,00% com a data de
+        ontem. A data estava certa; o preco era eco."""
+        html = build_email.ref_html({"date": "2026-12-17", "sem_negocio": True})
+        assert "sem negócio" in html
+
+    def test_rolagem_e_marcada(self):
+        html = build_email.ref_html({"date": "2026-12-17", "rolagem": True})
+        assert "rolagem" in html
+
+    def test_as_marcas_se_acumulam_com_o_atraso(self):
+        html = build_email.ref_html(
+            {"date": "2026-12-15", "defasagem_du": 2, "sem_negocio": True, "rolagem": True}
+        )
+        assert "2 dias úteis atrás" in html
+        assert "sem negócio · rolagem" in html
+
+    def test_item_sem_data_nao_quebra(self):
+        assert build_email.ref_html({}) == "-"

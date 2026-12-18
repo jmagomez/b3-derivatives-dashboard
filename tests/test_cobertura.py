@@ -113,8 +113,8 @@ def test_load_ajustes_ignora_pregao_parcial(ajustes_tmp):
 def test_icf_nao_adianta_a_data_dos_demais(ajustes_tmp):
     """Antes: ICF em 17/12 e BGI em 16/12 no mesmo painel."""
     df = build_site.load_ajustes()
-    icf = build_site.front_month_series(df, "ICF")
-    bgi = build_site.front_month_series(df, "BGI")
+    icf = build_site.serie_referencia(df, "ICF")
+    bgi = build_site.serie_referencia(df, "BGI")
     assert icf[-1]["date"] == bgi[-1]["date"] == "2026-12-16"
 
 

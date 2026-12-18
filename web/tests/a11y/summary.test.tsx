@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { SummaryGrid } from '@/components/features/summary-grid/summary-grid';
+import type { Summary } from '@/types/dashboard';
 import { StaleBanner } from '@/components/features/stale-banner';
 import summaryReal from '../fixtures/summary.json';
 
@@ -47,9 +48,18 @@ describe('acessibilidade', () => {
   it('o aviso de defasagem nao tem violacoes', async () => {
     const { container } = render(
       <StaleBanner
-        frescor={{
-          eia: { last_date: '2026-10-01', dias: 30, nome: 'petróleo (EIA)', limite: 12 },
-        }}
+        summary={
+          {
+            generated_at: '2026-11-06T18:41:09',
+            last_date: '2026-11-05',
+            items: [],
+            frescor: {
+              eia: { last_date: '2026-10-01', dias: 30, nome: 'petróleo (EIA)', limite: 12 },
+            },
+            analytics_status: { ok: true, erro: null },
+          } satisfies Summary
+        }
+        agora={new Date('2026-12-18T12:00:00Z')}
       />,
     );
     await semViolacoes(container);
