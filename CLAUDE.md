@@ -6,7 +6,7 @@ agente/dev precisa para mexer sem quebrar nada.
 
 ## Fluxo (uma linha por etapa)
 `daily.yml` → `scripts/update.py`: `fetch_b3` → `fetch_bcb` → `fetch_eia` → `fetch_markets`
-(grava `data/`) → **gate** `publicacao.decidir()` → `build_site` (grava `docs/data/*.json`,
+(grava `data/`) → **gate** `publicacao.decidir()` (sobre o último pregão **completo**, ver invariante 10) → `build_site` (grava `docs/data/*.json`,
 inclui `analytics.json` via `analytics.py`) → `build_email` → workflow commita `data/` + `docs/`
 e envia o e-mail só se `novo=true`. Front: `docs/index.html` (Chart.js) só lê os JSONs.
 `backfill.yml` é manual (histórico).
@@ -55,6 +55,21 @@ cálculo continuam no pipeline Python, que é a parte auditada.
    paridade; foi ele que pegou o separador de milhar divergindo (`+1234,5` vs `+1.234,5`).
 9. **O contrato é validado na fronteira** (Zod, `src/services/schemas/`). Payload fora do contrato
    falha explícito e localizado, em vez de virar `undefined` num gráfico vazio.
+
+### Cobertura do pregão (B3)
+10. **Pregão completo = tem DI1 e DOL** (`scripts/cobertura.py:NUCLEO`, única definição).
+    Dia só com parte dos contratos nunca é "último pregão", nunca entra em série/card/curva e
+    nunca conta como "já coletado". Incidente de 12/2026: sete datas (03, 10, 11 e 12/11; 11, 14 e
+    15/12) ficaram só com linhas de ICF; `existing_dates()` achava que estavam coletadas, o título
+    do e-mail dizia "fechamento 14/12" e boi, milho e soja apareciam em 10/12. Por isso:
+    - `fetch_b3.fetch_day` **não grava** arquivo sem o núcleo (`FalhaFonte`, retentável);
+    - `fetch_b3.update_range` rebusca todo pregão parcial já gravado, **mesmo fora da janela**
+      de 10 dias — o buraco se cura sozinho na próxima rodada, sem backfill manual;
+    - `build_site.load_ajustes` descarta o parcial (aviso em stderr) até a cura;
+    - não exigir os nove códigos: IND e SJC faltam em pregões legítimos (16–19/11, 27/11, 01–02/12).
+    Cada item do `summary.json` traz `defasagem_du` (dias úteis até o último pregão da B3); o
+    e-mail lê e marca a linha em vermelho. Dado de fonte mais lenta (EIA) aparece com a **própria**
+    data e o atraso explícito, nunca com a data do título.
 
 ## Workflows
 
