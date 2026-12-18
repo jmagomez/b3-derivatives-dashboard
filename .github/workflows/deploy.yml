@@ -13,11 +13,25 @@ name: Deploy do dashboard (GitHub Pages)
 # fica identico em dev (proxy do Vite) e em producao.
 
 on:
+  # O pipeline de dados commita docs/data/ com o GITHUB_TOKEN, e push feito com
+  # esse token NAO dispara workflow nenhum -- regra do proprio GitHub, para
+  # evitar recursao. O gatilho `push: paths: docs/data/**` que existia aqui,
+  # portanto, nunca disparava: o Pages so era republicado quando um humano
+  # empurrava codigo. Entre 07/11 e 18/12/2026 ninguem empurrou, e o painel no
+  # ar passou 41 dias servindo o fechamento de 06/11 enquanto o repositorio ja
+  # tinha o de 17/12.
+  #
+  # `workflow_run` nao tem essa restricao: ele observa a CONCLUSAO do workflow,
+  # nao o push.
+  workflow_run:
+    workflows:
+      - "Atualizacao diaria + e-mail (21h BRT)"
+      - "Backfill historico (desde 2020)"
+    types: [completed]
   push:
     branches: [main]
     paths:
       - web/**
-      - docs/data/**
       - .github/workflows/deploy.yml
   workflow_dispatch:
 
@@ -34,11 +48,25 @@ concurrency:
 
 jobs:
   build:
+    # Execucao disparada por um pipeline que falhou nao tem dado novo para
+    # publicar -- e republicar o bundle antigo esconderia a falha atras de um
+    # deploy verde.
+    if: >-
+      github.event_name != 'workflow_run'
+      || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    outputs:
+      # Carimbo do dado que ESTE build empacotou. O job de deploy confere
+      # contra o que o site passa a servir.
+      carimbo: ${{ steps.dados.outputs.carimbo }}
     defaults:
       run:
         working-directory: web
     steps:
+      # Sem `ref`: queremos o HEAD do default branch, que ja inclui o commit de
+      # dados que o pipeline acabou de empurrar. `github.event.workflow_run.head_sha`
+      # seria o commit de ONDE o pipeline partiu, isto e, os dados de ontem --
+      # exatamente o defeito que este gatilho existe para corrigir.
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -73,11 +101,15 @@ jobs:
       # copiados como assets estaticos para o mesmo caminho relativo que o dev
       # server serve.
       - name: Copia os JSON do pipeline para o bundle
+        id: dados
         run: |
           set -euo pipefail
           mkdir -p dist/data
           cp ../docs/data/*.json dist/data/
           echo "Copiados: $(ls -1 dist/data | wc -l) arquivos"
+          carimbo=$(python3 -c 'import json;print(json.load(open("dist/data/summary.json"))["generated_at"])')
+          echo "carimbo=$carimbo" >> "$GITHUB_OUTPUT"
+          echo "summary.json gerado em $carimbo"
 
       # Confere o contrato ANTES de publicar: se o pipeline mudou um campo, a
       # falha acontece aqui e o site no ar continua sendo o ultimo bom.
@@ -97,3 +129,27 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+      # O deploy "verde" nao prova que o site mudou. Esta conferencia compara o
+      # carimbo do summary.json PUBLICADO com o que este build empacotou: se
+      # divergirem depois das tentativas, o run fica vermelho em vez de a
+      # pagina seguir velha em silencio -- que foi como os 41 dias passaram
+      # despercebidos.
+      - name: Conferir que o site publicado e o novo
+        run: |
+          set -euo pipefail
+          url="${{ steps.deployment.outputs.page_url }}data/summary.json"
+          esperado="${{ needs.build.outputs.carimbo }}"
+          publicado=""
+          for tentativa in 1 2 3 4 5 6; do
+            publicado=$(curl -fsSL "$url" \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin)["generated_at"])' || echo "")
+            if [ "$publicado" = "$esperado" ]; then
+              echo "Publicado: $publicado"
+              exit 0
+            fi
+            echo "tentativa $tentativa: publicado='$publicado' esperado='$esperado'"
+            sleep 20
+          done
+          echo "::error::O site publicado continua em '$publicado'; este build empacotou '$esperado'."
+          exit 1
