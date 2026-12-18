@@ -29,14 +29,34 @@ def fmt_date(iso):
 
 
 def ref_html(it: dict) -> str:
-    """Celula "Ref.": a data do item e, se ele estiver atras do ultimo pregao da
-    B3, o atraso em dias uteis em vermelho. `defasagem_du` vem pronto do
-    summary.json (build_site.py)."""
+    """Celula "Ref.": a data do item, o atraso em dias uteis e o que a data nao
+    conta.
+
+    `defasagem_du` vem pronto do summary.json (build_site.py) e cobre a fonte
+    que publica atrasada. As duas marcas abaixo cobrem o caso oposto -- data em
+    dia, numero enganoso:
+
+      sem negocio  o ajuste repetiu o do pregao anterior. Foi o que fazia o boi
+                   gordo sair com "+0,00%" e a data do ultimo pregao em
+                   12/2026: contrato em vencimento, sem negocio, ajuste
+                   herdado. Data certa, preco de outro dia.
+      rolagem      o vencimento de referencia mudou neste pregao. A variacao ao
+                   lado ja compara o MESMO vencimento (build_site.py,
+                   `variacao_no_mesmo_venc`); a marca existe para o leitor
+                   entender por que o nivel deu um degrau.
+    """
     txt = fmt_date(it.get("date"))
     n = it.get("defasagem_du") or 0
     if n > 0:
         rotulo = "dia útil" if n == 1 else "dias úteis"
-        return f"<span style='color:#c0392b'>{txt}<br>{n} {rotulo} atrás</span>"
+        txt = f"<span style='color:#c0392b'>{txt}<br>{n} {rotulo} atrás</span>"
+    marcas = [
+        m
+        for m, ligada in (("sem negócio", it.get("sem_negocio")), ("rolagem", it.get("rolagem")))
+        if ligada
+    ]
+    if marcas:
+        txt += "<br><span style='color:#8a6410'>" + " · ".join(marcas) + "</span>"
     return txt
 
 
@@ -102,6 +122,7 @@ def main():
   <h2 style="margin-bottom:4px">Derivativos B3 — fechamento {last}</h2>
   {aviso}
   <p style="color:#666;margin-top:0">Precos de ajuste dos principais contratos futuros (fonte: B3), mais indices globais e bitcoin (Yahoo). Cada linha mostra sua propria data de referencia, pois as fontes (B3, BCB, EIA, Yahoo) publicam com atrasos diferentes.</p>
+  <p style="color:#666;margin-top:0;font-size:12px">O vencimento exibido e o de maior posicao em aberto media das ultimas 10 sessoes, fora o que vence no mes corrente; "rolagem" marca o pregao em que ele mudou, e a variacao compara sempre o MESMO vencimento. "Sem negocio" marca ajuste repetido do pregao anterior.</p>
   <table style="border-collapse:collapse;width:100%;font-size:14px">
     <tr style="background:#f5f5f5">
       <th style="padding:6px 10px;text-align:left">Contrato</th>
