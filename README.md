@@ -13,7 +13,7 @@ Dashboard diário dos principais contratos de derivativos e indicadores do merca
 | Ibovespa | Futuro (IND) + à vista (^BVSP) | B3 / Yahoo Finance | 12m* / desde 02/01/2020 |
 | Global | Bitcoin, S&P 500, Nasdaq Composite + evolução comparada (base 100) | Yahoo Finance | desde 02/01/2020 |
 | Risco & Retorno | Retornos, volatilidade, drawdown, Sharpe vs CDI, correlações, juro real, curva DI em prazos fixos, base do IND | derivado das demais fontes | conforme a fonte |
-| Commodities | Boi (BGI), milho (CCM), café (ICF), soja (SJC) | B3 | ~12 meses* |
+| Commodities | Boi (BGI), milho (CCM), café (ICF), soja (SJC) — vencimento de referência, ver "Qual vencimento o painel mostra" | B3 | ~12 meses* |
 | Cupom cambial | DDI e FRC | B3 | ~12 meses* |
 | Petróleo | Brent Dated + WTI Spot, crack spreads (gasolina/diesel/jet fuel vs Brent) | EIA | desde 01/01/2020** |
 | Opções | Contratos negociados e volume (DI1/IDI, DOL, IND, agro) | B3 | ~12 meses* |
@@ -76,6 +76,26 @@ Um pregão só é considerado **completo** quando o arquivo da B3 traz DI1 e DOL
 - cada cotação do e-mail mostra a própria data de referência e, se estiver atrás do último pregão da B3, o atraso em dias úteis (caso normal do Brent/WTI da EIA, que publica com alguns dias de defasagem).
 
 Não se exige os nove contratos: há pregões reais sem IND ou SJC (contrato sem ajuste publicado naquele dia).
+
+### Qual vencimento o painel mostra
+
+Um futuro tem uma dezena de vencimentos em aberto, e exibir "o primeiro" não é neutro: em 17/12/2026 o milho aparecia em F27, com 4.011 contratos em aberto, enquanto a liquidez já estava em H27, com 10.601; boi gordo e café apareciam no vencimento de dezembro, que não negociava — o ajuste repetia o do dia anterior e o painel publicava "+0,00%" com a data do último pregão. Data certa, preço de outro dia.
+
+A regra atual (`scripts/build_site.py:serie_referencia`) tem três partes:
+
+1. **fora o vencimento do mês corrente** — é a convenção dos índices de commodity (GSCI, BCOM): sai-se do contrato antes do mês de entrega, onde a liquidez evapora e o preço passa a refletir logística de entrega física;
+2. **entre os que sobram, o de maior posição em aberto média das últimas 10 sessões** — e não a do dia: em contrato fino a posição em aberto de dois vencimentos troca de lugar quase todo pregão, e medir o dia faria a soja trocar de contrato 32 vezes por ano em vez de 7;
+3. **margem de 20%** para o candidato tomar o lugar do que está em tela.
+
+O código do vencimento aparece ao lado do preço, e o pregão da rolagem vem marcado no card e no e-mail. A média amortece o ruído, não imuniza: um único dia com posição em aberto várias vezes maior ainda é capaz de virar a janela.
+
+**A variação d/d nunca atravessa uma rolagem.** No dia em que o vencimento muda, o fechamento de hoje é comparado com o fechamento **do mesmo vencimento** no pregão anterior. A diferença entre dois vencimentos é spread — carrego, base, sazonalidade agrícola —, não retorno de ninguém. Sem contrapartida no pregão anterior (contrato recém-listado), a variação sai vazia, nunca zero. Na regra antiga, o Ibovespa futuro de 17/12/2026 foi publicado com **+2,91%** porque a série saltou de Z26 para G27; o contrato subiu **0,88%**.
+
+### Quando o painel avisa que está velho
+
+O bloco `frescor` do `summary.json` traz a defasagem de cada fonte **calculada quando o JSON é gerado** — e ela congela junto com o bundle se a publicação travar. Entre 07/11 e 18/12/2026 o site no ar serviu o fechamento de 06/11 enquanto o repositório já tinha o de 17/12, e o painel continuou afirmando "contratos da B3: 1 dia". A causa: o commit diário é feito pelo robô com o `GITHUB_TOKEN`, e push com esse token não dispara workflow nenhum — o deploy do Pages nunca era acionado pelos dados.
+
+Hoje o `deploy.yml` escuta a **conclusão** do pipeline diário, confere ao final que o `summary.json` publicado é o que aquele build empacotou, e o front recalcula as idades contra o relógio de quem lê. O aviso distingue duas causas que levam a lugares diferentes: **fonte parada** (problema na origem ou na coleta) e **página não republicada** (pipeline em dia, entrega travada).
 
 ### Bitcoin: card de resumo vs. gráfico
 
