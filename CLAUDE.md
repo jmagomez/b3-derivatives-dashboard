@@ -8,8 +8,13 @@ agente/dev precisa para mexer sem quebrar nada.
 `daily.yml` → `scripts/update.py`: `fetch_b3` → `fetch_bcb` → `fetch_eia` → `fetch_markets`
 (grava `data/`) → **gate** `publicacao.decidir()` (sobre o último pregão **completo**, ver invariante 10) → `build_site` (grava `docs/data/*.json`,
 inclui `analytics.json` via `analytics.py`) → `build_email` → workflow commita `data/` + `docs/`
-e envia o e-mail só se `novo=true`. Front: `docs/index.html` (Chart.js) só lê os JSONs.
+e envia o e-mail só se `novo=true`. O front (`web/`, React+Vite) só lê os JSONs.
 `backfill.yml` é manual (histórico).
+
+**A cadeia não termina no commit.** `deploy.yml` escuta o `workflow_run` do `daily.yml`,
+reconstrói o bundle, copia `docs/data/` para dentro dele e publica no Pages; o último passo
+confere que o `summary.json` servido pelo site é o que aquele build empacotou. Sem esse elo o
+pipeline fica verde e o site, velho — foi o que houve por 41 dias (ver armadilhas).
 
 ## Invariantes (não negociáveis)
 1. **Só fechamentos consolidados.** Nunca gravar/publicar barra intradiária. A publicação espera
@@ -70,13 +75,20 @@ cálculo continuam no pipeline Python, que é a parte auditada.
     Cada item do `summary.json` traz `defasagem_du` (dias úteis até o último pregão da B3); o
     e-mail lê e marca a linha em vermelho. Dado de fonte mais lenta (EIA) aparece com a **própria**
     data e o atraso explícito, nunca com a data do título.
+11. **O vencimento exibido é o de referência, e a variação não atravessa rolagem.**
+    `build_site.serie_referencia` escolhe, a cada pregão, o vencimento de maior posição em
+    aberto **média das últimas `JANELA_LIQUIDEZ` sessões**, excluindo o que vence no mês
+    corrente, e só troca quando o candidato supera o atual por `MARGEM_ROLAGEM`. No dia da
+    troca, `variacao_no_mesmo_venc` compara o contrato de hoje com o fechamento **dele** no
+    pregão anterior: a diferença entre dois vencimentos é spread, não retorno. Sem
+    contrapartida, a variação é `None` — nunca zero.
 
 ## Workflows
 
 | arquivo | o que faz | quando roda | escreve no repo |
 |---|---|---|---|
 | `ci.yml` | `ruff check`, `ruff format --check`, `pytest` | push e pull request | não (`contents: read`) |
-| `deploy.yml` | typecheck, lint, prettier, testes, build e publicação no Pages | push na `main` que toque `web/**`, `docs/data/**` ou ele mesmo; ou manual | não (publica no Pages) |
+| `deploy.yml` | typecheck, lint, prettier, testes, build, publicação no Pages e conferência do que ficou no ar | **conclusão** do `daily.yml` ou do `backfill.yml`; push na `main` que toque `web/**` ou ele mesmo; ou manual | não (publica no Pages) |
 | `daily.yml` | `scripts/update.py`, commit de `data/` e `docs/`, e-mail | `0 0 * * *` (21h BRT) e retentativas `0 3,6,9,12 * * *`; ou manual | **sim** |
 | `backfill.yml` | histórico desde 2020 | só `workflow_dispatch` | **sim** |
 
@@ -88,10 +100,39 @@ quando a barra ainda não está no Yahoo. O e-mail sai uma vez por pregão
 `daily.yml` e `backfill.yml` dividem o `concurrency: atualizacao-dados`. Dois jobs
 commitando em `data/` ao mesmo tempo é a forma mais rápida de perder histórico.
 
+## Armadilhas (todas já custaram tempo)
+
+- **Push feito com o `GITHUB_TOKEN` não dispara workflow nenhum.** É regra do GitHub, contra
+  recursão. O `deploy.yml` escutava `push: paths: docs/data/**`, e o commit diário vem do robô:
+  o gatilho **nunca** disparava, e o Pages só era republicado quando um humano empurrava código.
+  Entre 07/11 e 18/12/2026 ninguém empurrou, e o painel no ar passou 41 dias servindo o
+  fechamento de 06/11 — com o repositório já em 17/12. Para encadear workflow aqui, `workflow_run`,
+  que observa a conclusão e não o push.
+- **`github.event.workflow_run.head_sha` é o commit de ONDE o pipeline partiu**, não o que ele
+  empurrou. Checkout dele no deploy publicaria os dados de ontem. O `deploy.yml` faz checkout sem
+  `ref`, isto é, do HEAD do default branch.
+- **Carimbo de frescor envelhece junto com a página que deveria denunciar.** `frescor[].dias` é
+  calculado em `build_site.py` e congela no bundle: durante os 41 dias o painel exibia "contratos
+  da B3: 1 dia". O front recalcula a idade no navegador (`web/src/lib/frescor.ts`) e separa os dois
+  diagnósticos — fonte parada (problema na origem) e publicação travada (problema na entrega).
+- **Primeiro vencimento não é o vencimento de referência.** Em 17/12/2026 o milho aparecia em F27,
+  com 4.011 contratos em aberto, enquanto a liquidez estava em H27, com 10.601; boi gordo e café
+  apareciam no vencimento de dezembro, que não negociava — ajuste repetido do dia anterior, e o
+  painel publicando "+0,00%" com a data do último pregão.
+- **Liquidez do dia oscila demais para decidir rolagem.** Medir pelo pregão fazia a soja trocar de
+  contrato 32 vezes por ano; pela média de 10 pregões, 7. A média amortece o pico, não imuniza:
+  um dia com posição em aberto várias vezes maior ainda vira a janela.
+- **Comparar fechamentos de vencimentos diferentes publica spread como retorno.** O Ibovespa
+  futuro de 17/12/2026 saiu com **+2,91%** porque a série saltou de Z26 para G27; o contrato subiu
+  **0,88%**.
+- **`raw.githubusercontent.com` serve conteúdo velho por minutos.** A conferência pós-deploy compara
+  contra o carimbo que o próprio job de build emitiu (job output), não contra o raw.
+
 ## Comandos
 - Testes (pipeline): `pip install -r requirements.txt -r requirements-dev.txt && pytest`.
-- Front: `cd web && npm ci && npm run dev` (5173). `npm run typecheck && npm run lint && npm run test`
-  antes de qualquer push — são os mesmos gates do `deploy.yml`, e todos bloqueantes.
+- Front: `cd web && npm ci && npm run dev` (5173). `npm run typecheck && npm run lint &&
+  npm run format:check && npm run test` antes de qualquer push — são os mesmos gates do
+  `deploy.yml`, e todos bloqueantes.
 - Rodar o pipeline local: `cd scripts && python update.py` (rede; Yahoo pode bloquear).
 - Testes usam fixtures **reais** em `tests/fixtures/`; conferem contra aritmética direta, não
   contra a própria implementação. Ao mudar métrica, adicione caso calculável à mão.
