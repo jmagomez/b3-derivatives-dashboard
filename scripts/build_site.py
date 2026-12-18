@@ -7,6 +7,7 @@ import os
 import sys
 
 import analytics
+import cobertura
 import numpy as np
 import pandas as pd
 from fontes import FONTES, LIMITE_PADRAO
@@ -95,6 +96,17 @@ def load_ajustes() -> pd.DataFrame:
     if not files:
         return pd.DataFrame()
     df = pd.concat([pd.read_csv(f, dtype={"vencimento": str}) for f in files], ignore_index=True)
+    # Pregao parcial (sem DI1/DOL) fica de fora de TUDO: serie, card, curva, titulo
+    # do e-mail e gate de publicacao. Antes, um dia so com ICF virava "ultimo
+    # pregao" e os outros contratos apareciam dias atras -- ver cobertura.py.
+    parciais = sorted(cobertura.datas_parciais(df))
+    if parciais:
+        print(
+            f"[build_site] AVISO: {len(parciais)} pregao(oes) parcial(is) ignorado(s) "
+            f"ate a B3 ser rebuscada: {', '.join(parciais)}",
+            file=sys.stderr,
+        )
+    df = cobertura.pregoes_completos(df)
     df = df[df["codigo"].isin(TRACKED)]
     df["mat"] = df["vencimento"].map(maturity)
     df["date_d"] = pd.to_datetime(df["date"]).dt.date
@@ -266,6 +278,18 @@ def ultimo_dia_util(serie: list) -> list:
     return [p for p in serie if dt.date.fromisoformat(str(p["date"])[:10]).weekday() < 5]
 
 
+def defasagem_du(data_item, ref) -> int:
+    """Dias uteis (seg-sex) entre a data do item e o ultimo pregao da B3.
+
+    0 quando o item esta em dia, ou quando nao ha referencia. Calculado aqui, no
+    pipeline, para o e-mail ler pronto: sem isso a linha "Brent 15/12" ao lado de
+    "fechamento 17/12" so se explica a quem souber que a EIA publica com atraso.
+    """
+    if not ref or not data_item or str(data_item)[:10] >= str(ref)[:10]:
+        return 0
+    return int(np.busday_count(str(data_item)[:10], str(ref)[:10]))
+
+
 def card(code: str, label: str, unit: str, serie: list):
     """Card de resumo a partir de uma serie [{date, value}, ...].
 
@@ -405,6 +429,10 @@ def main():
         it = card(code, label, UNITS[code], markets.get(col, []))
         if it:
             summary["items"].append(it)
+
+    ref = summary.get("last_date")
+    for it in summary["items"]:
+        it["defasagem_du"] = defasagem_du(it["date"], ref)
 
     # Defasagem do dado mais recente de cada fonte. Sem isso uma quebra na coleta
     # passa batida: o dashboard e o e-mail seguem exibindo o ultimo numero bom

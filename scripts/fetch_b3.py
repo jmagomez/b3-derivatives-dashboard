@@ -16,6 +16,7 @@ import os
 import sys
 import time
 
+import cobertura
 import pandas as pd
 import requests
 
@@ -149,6 +150,16 @@ def fetch_day(date: dt.date, session=None, retries=3):
     fut["contratos"] = pd.to_numeric(fut.get("FinInstrmQty"), errors="coerce")
     fut["volume"] = pd.to_numeric(fut.get("NtlFinVol"), errors="coerce")
     fut = fut[FUT_COLS].dropna(subset=["ajuste_atual", "taxa"], how="all")
+    # Arquivo truncado: linhas de alguns contratos mas sem o nucleo (DI1/DOL).
+    # Gravar isso faria a data parecer coletada (e escondia o buraco). Nao grava:
+    # o dia segue pendente e e rebuscado na proxima execucao. Ver cobertura.py.
+    if len(fut):
+        faltam = sorted(cobertura.NUCLEO - set(fut["codigo"]))
+        if faltam:
+            raise FalhaFonte(
+                f"arquivo parcial de {date}: {len(fut)} linhas, sem {', '.join(faltam)} "
+                "- nao gravado, sera retentado"
+            )
 
     opt = df[df["TckrSymb"].str.match(OPT_RE, na=False)].copy()
     if len(opt):
@@ -203,17 +214,30 @@ def save_opcoes(frames):
     df.to_csv(OPCOES, index=False)
 
 
+def _datas_gravadas() -> pd.DataFrame:
+    """date+codigo de todos os CSVs de ajustes (so as colunas necessarias)."""
+    frames = []
+    if os.path.isdir(DATA_DIR):
+        for f in sorted(os.listdir(DATA_DIR)):
+            if f.endswith(".csv"):
+                try:
+                    frames.append(
+                        pd.read_csv(os.path.join(DATA_DIR, f), usecols=["date", "codigo"])
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
 def existing_dates() -> set:
-    dates = set()
-    if not os.path.isdir(DATA_DIR):
-        return dates
-    for f in os.listdir(DATA_DIR):
-        if f.endswith(".csv"):
-            try:
-                dates |= set(pd.read_csv(os.path.join(DATA_DIR, f), usecols=["date"])["date"])
-            except Exception:  # noqa: BLE001
-                pass
-    return dates
+    """Datas COMPLETAS ja gravadas. Data so com parte dos contratos nao conta:
+    antes, qualquer linha bastava, e o pregao parcial nunca era rebuscado."""
+    return cobertura.datas_completas(_datas_gravadas())
+
+
+def partial_dates() -> set:
+    """Datas gravadas sem o nucleo (DI1/DOL): precisam ser rebuscadas."""
+    return cobertura.datas_parciais(_datas_gravadas())
 
 
 def update_range(start: dt.date, end: dt.date, pause=1.0, max_days=None):
@@ -226,6 +250,12 @@ def update_range(start: dt.date, end: dt.date, pause=1.0, max_days=None):
     have = existing_dates()
     todo = [start + dt.timedelta(days=i) for i in range((end - start).days + 1)]
     todo = [d for d in todo if d.weekday() < 5 and d.isoformat() not in have]
+    # Pregoes parciais ja gravados voltam para a fila MESMO fora da janela: a
+    # rotina diaria olha so os ultimos 10 dias, e um buraco mais antigo ficaria
+    # para sempre. Fora da cobertura da B3 (~12 meses) o arquivo e "indisponivel"
+    # e custa uma requisicao por execucao.
+    parciais = {dt.date.fromisoformat(p) for p in partial_dates()}
+    todo = sorted(set(todo) | {d for d in parciais if d.weekday() < 5})
     if max_days:
         todo = todo[:max_days]
     print(f"[fetch_b3] {len(todo)} dia(s) a buscar")

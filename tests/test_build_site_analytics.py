@@ -1,8 +1,9 @@
 """Integracao build_site.main() -> docs/data/analytics.json (sem rede).
 
 Markets/BCB vem dos fixtures REAIS. Os ajustes da B3 sao so a fiacao minima
-para o main() rodar (um DI1 e dois IND) -- os numeros deles nao sao afirmados
-em nenhum teste, so a existencia/forma do resultado.
+para o main() rodar (DI1 + DOL + IND em cada dia: o nucleo exigido por
+cobertura.py, sem ele o pregao e descartado como parcial) -- os numeros deles
+nao sao afirmados em nenhum teste, so a existencia/forma do resultado.
 """
 
 import json
@@ -21,8 +22,11 @@ FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 AJUSTES = (
     "date,codigo,vencimento,ajuste_anterior,ajuste_atual,variacao,taxa,contratos,volume\n"
     "2026-10-14,IND,V26,,206739.0,,,100,1000.0\n"
+    "2026-10-14,DI1,F28,,,,12.9,100,1000.0\n"
+    "2026-10-14,DOL,X26,,5400.0,,,100,1000.0\n"
     "2026-10-15,IND,Z26,,208485.0,,,100,1000.0\n"
     "2026-10-15,DI1,F28,,,,12.886,100,1000.0\n"
+    "2026-10-15,DOL,X26,,5410.0,,,100,1000.0\n"
 )
 
 

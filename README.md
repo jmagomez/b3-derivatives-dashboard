@@ -51,7 +51,7 @@ Dashboard diário dos principais contratos de derivativos e indicadores do merca
 
 ## Funcionamento
 
-- `daily.yml`: todo dia às 00:00 UTC (21h BRT do dia anterior) — busca o pregão (janela de recuperação de 10 dias; se o arquivo do dia ainda não estiver publicado, entra no dia seguinte), atualiza `data/`, regenera `docs/data/` e envia o e-mail.
+- `daily.yml`: todo dia às 00:00 UTC (21h BRT do dia anterior) — busca o pregão (janela de recuperação de 10 dias; se o arquivo do dia ainda não estiver publicado, entra no dia seguinte), atualiza `data/`, regenera `docs/data/` e envia o e-mail. Pregões gravados de forma parcial (ver abaixo) também são rebuscados, em qualquer data.
 - `backfill.yml`: preenche intervalos de datas (acionamento manual).
 
 ### Sobre o horário
@@ -65,6 +65,17 @@ Dashboard diário dos principais contratos de derivativos e indicadores do merca
 | BTC-USD | barra diária fecha 00:00 UTC | acabou de fechar |
 
 Rodar antes disso (por exemplo às 23:00 UTC) pegaria os índices já fechados mas a barra do bitcoin ainda aberta. A contrapartida é que a B3 publica o `TradeInformationConsolidatedFile` com atraso variável: se o arquivo ainda não estiver disponível, a janela de recuperação de 10 dias o pega na execução seguinte. Por isso o campo `frescor` e o aviso de defasagem importam — eles distinguem "atraso normal de publicação" de "coleta quebrada".
+
+### Pregão parcial da B3
+
+Um pregão só é considerado **completo** quando o arquivo da B3 traz DI1 e DOL (`scripts/cobertura.py`). Em 12/2026 sete datas foram gravadas só com ICF (café): como o coletor tratava "tem alguma linha" como "dia coletado", elas nunca eram rebuscadas, e o último pregão passava a ser o dia parcial — o e-mail anunciava o fechamento de 14/12 com boi, milho e soja ainda em 10/12. Agora:
+
+- arquivo sem DI1/DOL **não é gravado** e o dia segue pendente;
+- datas parciais já gravadas são rebuscadas a cada execução do `daily.yml`, mesmo fora da janela de 10 dias;
+- enquanto não curadas, ficam fora de séries, cards, curva DI, título do e-mail e gate de publicação (aviso no log de `build_site`);
+- cada cotação do e-mail mostra a própria data de referência e, se estiver atrás do último pregão da B3, o atraso em dias úteis (caso normal do Brent/WTI da EIA, que publica com alguns dias de defasagem).
+
+Não se exige os nove contratos: há pregões reais sem IND ou SJC (contrato sem ajuste publicado naquele dia).
 
 ### Bitcoin: card de resumo vs. gráfico
 
