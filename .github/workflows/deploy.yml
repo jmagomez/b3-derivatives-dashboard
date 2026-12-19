@@ -141,6 +141,17 @@ jobs:
           url="${{ steps.deployment.outputs.page_url }}data/summary.json"
           esperado="${{ needs.build.outputs.carimbo }}"
           publicado=""
+          # Sem um dos dois lados, a comparacao abaixo daria "" = "" e passaria
+          # verde sem ter conferido nada -- o mesmo tipo de falso positivo que
+          # esta conferencia existe para impedir.
+          if [ -z "$esperado" ]; then
+            echo "::error::O job de build nao emitiu o carimbo; a conferencia nao prova nada."
+            exit 1
+          fi
+          if [ -z "${{ steps.deployment.outputs.page_url }}" ]; then
+            echo "::error::deploy-pages nao devolveu page_url; nao ha o que conferir."
+            exit 1
+          fi
           for tentativa in 1 2 3 4 5 6; do
             publicado=$(curl -fsSL "$url" \
               | python3 -c 'import json,sys; print(json.load(sys.stdin)["generated_at"])' || echo "")
