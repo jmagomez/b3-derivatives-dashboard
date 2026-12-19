@@ -28,6 +28,8 @@ export const quoteSchema = z
     variation: z.number().finite().nullable(),
     var_unit: varUnitSchema,
     venc: z.string().nullable(),
+    rolagem: z.boolean().optional(),
+    sem_negocio: z.boolean().optional(),
   })
   .superRefine((q, ctx) => {
     // "Nao inventar numero" (invariante 2 do CLAUDE.md): sem ponto de

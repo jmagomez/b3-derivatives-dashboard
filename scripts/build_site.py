@@ -56,7 +56,7 @@ UNITS = {
     "DDI": "PU",
     # FRC e cotado em TAXA (% a.a.), nao em PU: o arquivo da B3 traz AdjstdQt
     # vazio e o valor em AdjstdQtTax. Antes o rotulo dizia "PU" e a serie saia
-    # vazia porque front_month_series() exigia ajuste_atual.
+    # vazia porque serie_referencia() exigia ajuste_atual.
     "FRC": "% a.a.",
     "BGI": "R$/@",
     "CCM": "R$/saca",
@@ -73,7 +73,7 @@ UNITS = {
 # De qual coluna do CSV sai o valor da serie. Nao confundir com a classificacao
 # taxa x preco de unidades.py: DI1 tambem e cotado em taxa, mas nao entra aqui
 # porque tem funcao propria (di_front_rate_series), que escolhe o vencimento de
-# ~1 ano em vez do primeiro. A unidade da VARIACAO vem de unidades.py.
+# ~1 ano em vez do de referencia. A unidade da VARIACAO vem de unidades.py.
 VALOR_NA_COLUNA_TAXA = {"FRC"}
 
 # Coluna de markets.csv -> (codigo do card, rotulo)
@@ -113,37 +113,138 @@ def load_ajustes() -> pd.DataFrame:
     return df
 
 
-def front_month_series(df: pd.DataFrame, code: str) -> list:
-    """Serie do 1o vencimento. Usa `taxa` para FRC e `ajuste_atual` (PU) para os
-    demais -- ver VALOR_NA_COLUNA_TAXA."""
+def _ponto(r, col: str, venc_anterior: str | None) -> dict:
+    """Um ponto da serie, com a liquidez do PROPRIO vencimento em tela.
+
+    `contratos` e `volume` so entram quando existem na linha escolhida: herdar
+    a liquidez de outro vencimento produz numero plausivel de contrato errado.
+    """
+    ponto = {"date": r["date"], "value": round(float(r[col]), 4), "venc": r["vencimento"]}
+    if pd.notna(r.get("contratos")):
+        ponto["contratos"] = int(r["contratos"])
+    if pd.notna(r.get("volume")):
+        ponto["volume"] = round(float(r["volume"]), 2)
+    if venc_anterior is not None and r["vencimento"] != venc_anterior:
+        # Dia de rolagem: o salto de preco contra o dia anterior e troca de
+        # contrato, nao retorno. O grafico marca e a variacao d/d e recalculada
+        # dentro do mesmo vencimento -- ver `variacao_no_mesmo_venc`.
+        ponto["rolagem"] = True
+    return ponto
+
+
+# --- Regra de rolagem ------------------------------------------------------
+#
+# Qual vencimento o painel exibe, entre a dezena que cada contrato tem em
+# aberto. A regra antiga era "o primeiro", e nas agricolas isso exibia contrato
+# em fim de vida: em 17/12/2026 o milho aparecia em F27, com 4.011 contratos em
+# aberto, enquanto a liquidez estava em H27, com 10.601; boi gordo e cafe
+# apareciam em Z26, que vencia naquele mes. Ajuste de contrato que nao negociou
+# repete o do dia anterior -- dai "Boi Gordo +0,00%" com a data do ultimo
+# pregao: a data certa, o preco um eco.
+#
+# A regra tem tres partes, e cada uma resolve um problema diferente:
+#
+#   1. FORA O VENCIMENTO DO MES CORRENTE. E a convencao dos indices de
+#      commodity (GSCI, BCOM): sai-se do contrato antes do mes de entrega, onde
+#      a liquidez evapora e o preco passa a refletir logistica de entrega
+#      fisica, nao o mercado. Deterministico: nao depende de haver dado de
+#      liquidez.
+#   2. ENTRE OS QUE SOBRAM, O DE MAIOR POSICAO EM ABERTO MEDIA das ultimas
+#      JANELA_LIQUIDEZ sessoes -- nao a do dia. A posicao em aberto de um unico
+#      pregao oscila demais em contrato fino: medir o dia faria o painel trocar
+#      de contrato 32 vezes por ano na soja, e cada troca e um degrau no
+#      grafico. Com a media de 10 pregoes sao 7.
+#   3. MARGEM. Trocar por diferenca de 1% nao informa nada e custa um degrau; o
+#      candidato precisa superar o que esta em tela por MARGEM_ROLAGEM.
+#
+# Calibragem contra a serie inteira (375 pregoes desde 2025): a media de 10
+# pregoes com margem de 20% poe milho e cafe em H27 -- onde a liquidez de fato
+# esta -- e mantem entre 5 e 18 rolagens por ano em cada contrato, a ordem de
+# grandeza do proprio ciclo de vencimentos.
+JANELA_LIQUIDEZ = 10  # pregoes na media da posicao em aberto
+MARGEM_ROLAGEM = 0.20  # o candidato precisa superar o atual por 20%
+
+
+def _mes_seguinte(d: dt.date) -> dt.date:
+    return dt.date(d.year + (d.month == 12), (d.month % 12) + 1, 1)
+
+
+def serie_referencia(df: pd.DataFrame, code: str) -> list:
+    """Serie do vencimento de REFERENCIA, pela regra de rolagem acima.
+
+    Onde a liquidez ja se concentra na frente (dolar, Ibovespa), devolve o
+    mesmo vencimento de sempre: a regra so se faz notar onde havia defeito.
+
+    Usa `taxa` para FRC e `ajuste_atual` (PU) para os demais -- ver
+    VALOR_NA_COLUNA_TAXA.
+    """
     sub = df[df["codigo"] == code].copy()
     if sub.empty:
         return []
     col = "taxa" if code in VALOR_NA_COLUNA_TAXA else "ajuste_atual"
-    sub = sub[sub["mat"] >= sub["date_d"].map(lambda d: dt.date(d.year, d.month, 1))]
     sub = sub.dropna(subset=[col])
     if sub.empty:
         return []
-    sub = sub.sort_values(["date", "mat"])
-    # Uma LINHA por data, nao o primeiro valor nao-nulo de cada coluna:
-    # `groupby("date").first()` preenche cada coluna independentemente, pulando
-    # NaN. Enquanto so liamos preco e vencimento isso nao aparecia, porque as
-    # linhas sem preco ja sao descartadas acima. Ao ler contratos/volume, o
-    # vencimento da frente sem liquidez registrada herdava o volume de OUTRO
-    # vencimento -- numero plausivel, contrato errado.
-    first = sub.drop_duplicates("date", keep="first")
-    out = []
-    for _, r in first.iterrows():
-        ponto = {"date": r["date"], "value": round(float(r[col]), 4), "venc": r["vencimento"]}
-        # Liquidez do proprio vencimento em tela. Ja vinha sendo coletada em
-        # `contratos`/`volume` e nao aparecia em grafico nenhum de futuros --
-        # preco sem volume esconde se a variacao teve lastro.
-        if pd.notna(r.get("contratos")):
-            ponto["contratos"] = int(r["contratos"])
-        if pd.notna(r.get("volume")):
-            ponto["volume"] = round(float(r["volume"]), 2)
-        out.append(ponto)
+    # Sem informacao de liquidez a linha entra com zero na media: perde para
+    # qualquer vencimento que tenha, e o desempate por `mat` devolve o mais
+    # proximo -- que e a regra antiga, aplicada so onde nao ha base para
+    # escolher melhor.
+    sub["_oi"] = pd.to_numeric(sub.get("contratos"), errors="coerce").fillna(0.0)
+    sub = sub.sort_values(["vencimento", "date"])
+    sub["_oim"] = sub.groupby("vencimento")["_oi"].transform(
+        lambda s: s.rolling(JANELA_LIQUIDEZ, min_periods=1).mean()
+    )
+    vivos = sub["mat"] >= sub["date_d"].map(lambda d: dt.date(d.year, d.month, 1))
+    fora_do_mes = sub["mat"] >= sub["date_d"].map(_mes_seguinte)
+
+    out, atual = [], None
+    for _, dia in sub[vivos].groupby("date"):
+        # O filtro (1) so vale enquanto sobra alguem: em serie antiga ha pregao
+        # com um unico vencimento publicado, e ficar sem ponto seria pior do
+        # que exibir o do mes.
+        g = dia[fora_do_mes.loc[dia.index]]
+        if g.empty:
+            g = dia
+        g = g.sort_values(["_oim", "mat"], ascending=[False, True])
+        topo = g.iloc[0]
+        em_tela = g[g["vencimento"] == atual]
+        if atual is None or em_tela.empty:
+            # Primeiro ponto, ou o contrato em tela saiu da lista (venceu).
+            escolhida = topo
+        elif topo["_oim"] > em_tela.iloc[0]["_oim"] * (1 + MARGEM_ROLAGEM):
+            escolhida = topo
+        else:
+            escolhida = em_tela.iloc[0]
+        out.append(_ponto(escolhida, col, atual))
+        atual = escolhida["vencimento"]
     return out
+
+
+def variacao_no_mesmo_venc(df: pd.DataFrame, code: str, atual: dict, anterior: dict):
+    """(valor anterior, variacao) comparando o MESMO vencimento, nao a serie.
+
+    No dia da rolagem, `atual` e `anterior` sao contratos diferentes: a
+    diferenca entre eles mistura o movimento do dia com o spread entre
+    vencimentos (carrego, base, sazonalidade agricola). Publicar isso como
+    "variacao d/d" seria inventar um retorno que ninguem teve.
+
+    Devolve (None, None) quando o vencimento de hoje nao tem preco no pregao
+    anterior -- contrato que acabou de ser listado. None e "sem comparacao",
+    nunca zero.
+    """
+    if atual["venc"] == anterior["venc"]:
+        return anterior["value"], variacao(code, atual["value"], anterior["value"])
+    col = "taxa" if code in VALOR_NA_COLUNA_TAXA else "ajuste_atual"
+    linha = df[
+        (df["codigo"] == code)
+        & (df["date"] == anterior["date"])
+        & (df["vencimento"] == atual["venc"])
+    ]
+    linha = linha.dropna(subset=[col])
+    if linha.empty:
+        return None, None
+    base = round(float(linha.iloc[0][col]), 4)
+    return base, variacao(code, atual["value"], base)
 
 
 def di_rate(pu: float, ref: dt.date, mat: dt.date):
@@ -356,24 +457,34 @@ def main():
             if code == "DI1":
                 serie = di_front_rate_series(df)
             else:
-                serie = front_month_series(df, code)
+                serie = serie_referencia(df, code)
             unit = UNITS.get(code, "")
             payload_series[code] = {"label": label, "unit": unit, "serie": serie}
             if len(serie) >= 2:
                 cur, prev = serie[-1], serie[-2]
-                summary["items"].append(
-                    {
-                        "code": code,
-                        "label": label,
-                        "unit": unit,
-                        "date": cur["date"],
-                        "value": cur["value"],
-                        "prev": prev["value"],
-                        "variation": variacao(code, cur["value"], prev["value"]),
-                        "var_unit": unidade_variacao(code),
-                        "venc": cur.get("venc"),
-                    }
-                )
+                # A comparacao e sempre dentro do mesmo vencimento: no dia da
+                # rolagem, `prev` e outro contrato, e a diferenca entre os dois
+                # nao e retorno de ninguem.
+                base, var = variacao_no_mesmo_venc(df, code, cur, prev)
+                item = {
+                    "code": code,
+                    "label": label,
+                    "unit": unit,
+                    "date": cur["date"],
+                    "value": cur["value"],
+                    "prev": base,
+                    "variation": var,
+                    "var_unit": unidade_variacao(code),
+                    "venc": cur.get("venc"),
+                }
+                if cur.get("rolagem"):
+                    item["rolagem"] = True
+                # Ajuste repetido e contrato que nao negociou: o preco e eco do
+                # pregao anterior, ainda que a data de referencia seja a de
+                # hoje. Quem le precisa saber a diferenca.
+                if base is not None and cur["value"] == base:
+                    item["sem_negocio"] = True
+                summary["items"].append(item)
         curve = di_curve(df, last_date)
         # curva de ~1 ano atras para comparacao
         dates = sorted(df["date"].unique())
