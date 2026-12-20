@@ -125,6 +125,15 @@ commitando em `data/` ao mesmo tempo é a forma mais rápida de perder históric
 - **Comparar fechamentos de vencimentos diferentes publica spread como retorno.** O Ibovespa
   futuro de 17/12/2026 saiu com **+2,91%** porque a série saltou de Z26 para G27; o contrato subiu
   **0,88%**.
+- **Piso de dependência velho não protege: só faz o arquivo mentir.** Todas as linhas de
+  `requirements.txt` usam `>=` sem teto, então cada execução diária instala a versão mais nova do
+  PyPI. O arquivo declarava `pandas>=2.0` e `numpy>=1.24` enquanto a produção rodava pandas 3.x e
+  numpy 2.5.x — e oito PRs do Dependabot ficaram abertos desde julho dizendo exatamente isso. Os
+  pisos agora acompanham o que a CI instala (run 19/12 verde com pandas 3.1.x). Exceções
+  deliberadas, cada uma com a razão escrita no próprio arquivo: `ruff` fica **pinado**, porque
+  regra nova reprova commit alheio; `yfinance` fica com teto `<0.3` mesmo com a biblioteca em
+  1.9.x, porque subir major exige rede para conferir o retorno — é dívida registrada, não
+  descuido.
 - **`raw.githubusercontent.com` serve conteúdo velho por minutos.** A conferência pós-deploy compara
   contra o carimbo que o próprio job de build emitiu (job output), não contra o raw.
 
