@@ -28,6 +28,7 @@ Como usar a saida para decidir o teto:
 
 Uso: python scripts/diagnostico_yfinance.py
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -59,8 +60,10 @@ def _assinatura_de_history(yfinance) -> inspect.Signature | None:
     try:
         from yfinance.scrapers.history import PriceHistory
     except Exception as exc:  # noqa: BLE001
-        print(f"  aviso: Ticker.history e um repassador e PriceHistory nao foi "
-              f"encontrado ({type(exc).__name__}); assinatura indeterminada")
+        print(
+            f"  aviso: Ticker.history e um repassador e PriceHistory nao foi "
+            f"encontrado ({type(exc).__name__}); assinatura indeterminada"
+        )
         return None
     return inspect.signature(PriceHistory.history)
 
@@ -97,17 +100,22 @@ def camada_forma(yfinance) -> None:
         )
     except Exception as exc:  # noqa: BLE001
         print(f"  SEM RESPOSTA: {type(exc).__name__}: {str(exc)[:200]}")
-        print("  Conclusao: esta camada NAO foi verificada. Nao use esta execucao "
-              "para justificar mudanca de teto.")
+        print(
+            "  Conclusao: esta camada NAO foi verificada. Nao use esta execucao "
+            "para justificar mudanca de teto."
+        )
         return
     if hist is None or len(hist) == 0:
-        print("  resposta VAZIA (sem excecao) -- o modo de falha mais perigoso, "
-              "porque parece sucesso")
+        print(
+            "  resposta VAZIA (sem excecao) -- o modo de falha mais perigoso, porque parece sucesso"
+        )
         return
     print(f"  linhas: {len(hist)} | colunas: {list(hist.columns)}")
     print(f"  indice: {type(hist.index).__name__}, tz={getattr(hist.index, 'tz', None)}")
-    print(f"  tem 'Close': {'Close' in hist} | nulos em Close: "
-          f"{int(hist['Close'].isna().sum()) if 'Close' in hist else 'n/a'}")
+    print(
+        f"  tem 'Close': {'Close' in hist} | nulos em Close: "
+        f"{int(hist['Close'].isna().sum()) if 'Close' in hist else 'n/a'}"
+    )
     print(f"  primeira/ultima barra: {hist.index.min()} .. {hist.index.max()}")
 
 
