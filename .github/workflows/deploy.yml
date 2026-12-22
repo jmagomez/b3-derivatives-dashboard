@@ -67,9 +67,9 @@ jobs:
       # dados que o pipeline acabou de empurrar. `github.event.workflow_run.head_sha`
       # seria o commit de ONDE o pipeline partiu, isto e, os dados de ontem --
       # exatamente o defeito que este gatilho existe para corrigir.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "20"
           cache: npm
@@ -128,7 +128,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
       # O deploy "verde" nao prova que o site mudou. Esta conferencia compara o
       # carimbo do summary.json PUBLICADO com o que este build empacotou: se
