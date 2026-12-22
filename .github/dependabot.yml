@@ -11,3 +11,17 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Um PR por semana com todas as acoes, e nao um PR por acao. O motivo nao e
+    # estetico: quem precisa clicar em merge e uma pessoa, porque o GitHub App
+    # deste conector nao escreve em .github/workflows/ (ele tem leitura em
+    # actions e escrita em codigo, issues e PRs -- a permissao `workflows` e
+    # declarada pelo app e nao esta la).
+    #
+    # O estado que motivou isto: os PRs #2 (checkout 4->7) e #4 (setup-python
+    # 5->7) ficaram meses abertos tocando os mesmos tres workflows, de modo que
+    # mesclar um colocava o outro em conflito; e nenhum dos dois alcancava
+    # deploy.yml, que e mais novo que eles.
+    groups:
+      acoes:
+        patterns:
+          - "*"
