@@ -7,4 +7,4 @@
 # o diff do reformat junto, em vez de uma surpresa no meio de outro trabalho.
 ruff==0.16.3
 # O piso do pytest acompanha o que a CI ja instala (9.x); 8.0 era so historico.
-pytest>=9.1.1
+pytest>=9.2.0
