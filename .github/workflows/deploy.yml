@@ -116,7 +116,7 @@ jobs:
       - name: Valida o contrato de dados
         run: npm run validate:data
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist
 
