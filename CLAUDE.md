@@ -91,6 +91,11 @@ cálculo continuam no pipeline Python, que é a parte auditada.
 | `deploy.yml` | typecheck, lint, prettier, testes, build, publicação no Pages e conferência do que ficou no ar | **conclusão** do `daily.yml` ou do `backfill.yml`; push na `main` que toque `web/**` ou ele mesmo; ou manual | não (publica no Pages) |
 | `daily.yml` | `scripts/update.py`, commit de `data/` e `docs/`, e-mail | `0 0 * * *` (21h BRT) e retentativas `0 3,6,9,12 * * *`; ou manual | **sim** |
 | `backfill.yml` | histórico desde 2020 | só `workflow_dispatch` | **sim** |
+| `vigia.yml` | `scripts/vigia.py`: compara o site no ar com o repositório, em **todos** os painéis da conta, e a idade do dado de cada um | `47 12 * * *` (9h47 BRT); ou manual | não (`contents: read`) |
+
+O `vigia.yml` mora aqui, e não no `convencoes-claude`, porque o GitHub desliga agendamento
+de repositório público parado há 60 dias, e este recebe commit todo dia. Ficou vermelho?
+O resumo da execução diz qual painel e por quê. Painel novo na conta: acrescente a `ALVOS`.
 
 Os quatro horários extras do `daily.yml` não são redundância: a publicação espera o
 fechamento consolidado do bitcoin, e o run das 21h grava `data/` e adia `docs/` + e-mail
