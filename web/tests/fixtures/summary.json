@@ -14,7 +14,7 @@
     },
     {
       "code": "DOL",
-      "label": "Dolar Futuro",
+      "label": "Dólar Futuro",
       "unit": "R$/US$ mil",
       "date": "2026-11-05",
       "value": 5519.234,
@@ -80,7 +80,7 @@
     },
     {
       "code": "ICF",
-      "label": "Cafe Arabica",
+      "label": "Café Arábica",
       "unit": "US$/saca",
       "date": "2026-11-05",
       "value": 348.55,
@@ -157,7 +157,7 @@
     },
     {
       "code": "IBOV",
-      "label": "Ibovespa a vista",
+      "label": "Ibovespa à vista",
       "unit": "pontos",
       "date": "2026-11-05",
       "value": 166192.0,

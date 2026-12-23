@@ -48,7 +48,7 @@ describe('SummaryGrid com o payload real', () => {
     const di = await screen.findByText('DI Futuro');
     expect(within(cardDe(di)).getByText('-11,6 bps')).toBeInTheDocument();
 
-    const dolar = screen.getByText('Dolar Futuro');
+    const dolar = screen.getByText('Dólar Futuro');
     expect(within(cardDe(dolar)).getByText('+0,54%')).toBeInTheDocument();
   });
 

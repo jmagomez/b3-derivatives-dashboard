@@ -39,7 +39,7 @@ describe('PainelResumo', () => {
     const h = await screen.findByRole('heading', { name: 'Principais referências' });
     const secao = h.closest('section');
     if (!secao) throw new Error('secao de destaque nao encontrada');
-    for (const r of ['DI Futuro', 'Dolar Futuro', 'Ibovespa Futuro']) {
+    for (const r of ['DI Futuro', 'Dólar Futuro', 'Ibovespa Futuro']) {
       expect(within(secao).getByText(r)).toBeInTheDocument();
     }
   });
