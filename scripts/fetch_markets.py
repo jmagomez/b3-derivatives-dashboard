@@ -11,8 +11,9 @@ Por que Yahoo/yfinance
 ----------------------
 Nao ha fonte gratuita e estavel para S&P 500 e Nasdaq Composite com historico
 diario longo: os indices sao licenciados e a redistribuicao e paga; o Stooq
-bloqueia acesso programatico ("Access denied"); o FRED publica o S&P 500 mas nao
-o Nasdaq Composite. O endpoint `chart` do Yahoo entrega os quatro desde
+bloqueia acesso programatico ("Access denied"); o FRED publica os dois, mas o S&P
+so nos ultimos ~10 anos, e costuma nao responder ao runner (fica de reserva, em
+scripts/fechamento_oficial.py). O endpoint `chart` do Yahoo entrega os quatro desde
 02/01/2020 e o yfinance cuida do handshake de cookie/crumb -- mesma dependencia
 ja usada em producao no repositorio oil-gas-financial-dashboard.
 
@@ -47,6 +48,7 @@ import datetime as dt
 import os
 import sys
 
+import fechamento_oficial
 import pandas as pd
 
 # ticker do Yahoo -> nome da coluna no CSV
@@ -227,6 +229,13 @@ def update(start=INICIO, end=None):
         return
 
     combinado = mescla(antigo, novo)
+    ticker_de = {coluna: ticker for ticker, coluna in SERIES.items()}
+    agora = _agora_utc()
+    combinado = fechamento_oficial.completa_buracos(
+        combinado,
+        encerrado=lambda coluna, data: barra_fechada(ticker_de[coluna], data, agora),
+        hoje=agora.date(),
+    )
     os.makedirs(os.path.dirname(CSV_PATH), exist_ok=True)
     combinado.to_csv(CSV_PATH, index=False)
     cobertura = {c: int(combinado[c].notna().sum()) for c in SERIES.values()}

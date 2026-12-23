@@ -150,7 +150,10 @@ commitando em `data/` ao mesmo tempo é a forma mais rápida de perder históric
   rebuscada: em 22/10/2026 sumiram oito pregões do S&P 500 (recompostos depois).
 - **Barra do último pregão nula no Yahoo.** `fetch_markets.completa_ponta` usa o último negócio
   informado pelo próprio Yahoo, e só depois do fechamento (`barra_fechada`). Não vale para o
-  bitcoin, que negocia 24/7.
+  bitcoin, que negocia 24/7. Se o pregão seguinte já abriu, `fechamento_oficial.completa_buracos`
+  busca na B3 (Ibovespa) e no FRED (S&P 500 e Nasdaq). A fonte só preenche vazio, e só se bater
+  com dois pregões já gravados. O FRED costuma não responder ao runner; aí o vazio fica até o
+  Yahoo repor, o que levou de horas a quatro dias em 28/08 e 15/12/2026.
 - **`raw.githubusercontent.com` serve conteúdo velho por minutos.** A conferência pós-deploy compara
   contra o carimbo que o próprio job de build emitiu (job output), não contra o raw.
 
