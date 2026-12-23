@@ -216,7 +216,7 @@
     ]
   },
   "DOL": {
-    "label": "Dolar Futuro",
+    "label": "Dólar Futuro",
     "unit": "R$/US$ mil",
     "serie": [
       {
@@ -1488,7 +1488,7 @@
     ]
   },
   "ICF": {
-    "label": "Cafe Arabica",
+    "label": "Café Arábica",
     "unit": "US$/saca",
     "serie": [
       {

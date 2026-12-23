@@ -7,6 +7,7 @@ import { PainelResumo } from '@/components/features/resumo/painel-resumo';
 import { ErrorBoundary } from '@/app/providers';
 import { Skeleton } from '@/components/ui/skeleton';
 import { data as fmtData } from '@/lib/formatters';
+import { geradoEm } from '@/lib/frescor';
 
 /**
  * Os paineis com grafico entram por import DINAMICO.
@@ -105,9 +106,7 @@ function Rodape() {
         informação, navegável por teclado e por leitor de tela. Datas sem cotação são descartadas,
         nunca interpoladas: por isso a curva não liga pontos por cima de um vencimento sem negócio.
       </p>
-      {data?.generated_at && (
-        <p className="mt-2">Gerado em {data.generated_at.replace('T', ' ')}.</p>
-      )}
+      {data && geradoEm(data) && <p className="mt-2">Gerado em {geradoEm(data)}.</p>}
       <p className="mt-2">Conteúdo informativo. Não constitui recomendação de investimento.</p>
     </footer>
   );
