@@ -1,0 +1,30 @@
+name: Vigia dos paineis
+
+# Compara o que esta NO AR com o que esta no repositorio, em todos os paineis da
+# conta, e confere a idade do dado. Problema: job vermelho, e o GitHub manda o
+# e-mail de "Run failed". Sem problema: silencio. Ver scripts/vigia.py.
+on:
+  schedule:
+    - cron: "47 12 * * *" # 9h47 em Brasilia
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vigia
+  cancel-in-progress: true
+
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Conferir os paineis
+        run: python scripts/vigia.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
