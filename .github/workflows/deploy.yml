@@ -25,7 +25,7 @@ on:
   # nao o push.
   workflow_run:
     workflows:
-      - "Atualizacao diaria + e-mail (21h BRT)"
+      - "Atualizacao diaria*"
       - "Backfill historico (desde 2020)"
     types: [completed]
   push:
