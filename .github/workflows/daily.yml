@@ -55,7 +55,7 @@ jobs:
           git push
 
       - name: Enviar e-mail
-        if: env.MAIL_USERNAME != '' && steps.upd.outputs.novo == 'true'
+        if: env.MAIL_USERNAME != '' && (steps.upd.outputs.novo == 'true' || (github.event_name == 'workflow_dispatch' && steps.upd.outputs.publicar == 'true'))
         uses: dawidd6/action-send-mail@v24
         with:
           server_address: smtp.gmail.com
@@ -65,5 +65,5 @@ jobs:
           password: ${{ secrets.MAIL_PASSWORD_B3 }}
           subject: "Derivativos B3 — resumo diario"
           to: jmagomez@gmail.com
-          from: "Dashboard Derivativos B3"
+          from: "Dashboard Derivativos B3 <${{ secrets.MAIL_USERNAME }}>"
           html_body: file://email_body.html
