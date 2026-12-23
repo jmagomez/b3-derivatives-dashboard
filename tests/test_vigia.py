@@ -83,6 +83,9 @@ def test_formato_que_mudou_nao_passa_por_ok():
             '{"products": {"a": {"weeks": [{"end": "2026-12-04"}, {"end": "2026-12-11"}]}}}',
             date(2026, 12, 11),
         ),
+        ("relatorio-ipca", "<p>Data de referência: 2026-12-21</p>", date(2026, 12, 21)),
+        ("relatorio-ipca", "<p>Data de referência: 21/12/2026</p>", date(2026, 12, 21)),
+        ("oil-gas-financial-dashboard", '{"pregao_mercado": "2026-12-22"}', date(2026, 12, 22)),
     ],
 )
 def test_cada_fonte_le_a_propria_data(repo, texto, esperado):
@@ -102,7 +105,83 @@ def test_problema_devolve_codigo_1_e_escreve_o_resumo(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(resumo))
     monkeypatch.setattr(vigia, "alertas_da_anp", list)
     monkeypatch.setattr(vigia, "conferir", lambda alvo, agora: ("problema", "parado"))
-    assert vigia.main() == 1
+    assert vigia.main([]) == 1
     assert "problema(s)" in resumo.read_text(encoding="utf-8")
     monkeypatch.setattr(vigia, "conferir", lambda alvo, agora: ("ok", "x"))
-    assert vigia.main() == 0
+    assert vigia.main([]) == 0
+
+
+def test_boletim_semanal_que_nao_saiu_aparece_na_terca():
+    """14/12/2026: a edicao nao saiu, e o e-mail de status disse "success"."""
+    alvo = next(a for a in vigia.ALVOS if a.repo == "relatorio-ipca")
+    html = "Data de referência: 2026-12-07"
+    segunda = datetime(2026, 12, 14, 12, 47, tzinfo=UTC)
+    terca = datetime(2026, 12, 15, 12, 47, tzinfo=UTC)
+    assert vigia.conferir(alvo, segunda, _rede(html, html))[0] == "ok"
+    assert vigia.conferir(alvo, terca, _rede(html, html))[0] == "problema"
+
+
+def test_trimestre_das_petroleiras_e_o_da_mais_atrasada():
+    alvo = next(a for a in vigia.ALVOS if a.trimestral)
+    texto = '{"mais_recente": "Q4 2026", "mais_antigo": "Q3 2026"}'
+    assert alvo.data(texto) == date(2026, 9, 30)
+
+
+@pytest.mark.parametrize(
+    "fim, prazo",
+    [
+        (date(2026, 6, 30), date(2026, 12, 14)),
+        (date(2026, 9, 30), date(2027, 4, 10)),  # o 4T sai com o balanco anual
+        (date(2026, 12, 31), date(2027, 6, 14)),
+        (date(2027, 3, 31), date(2027, 9, 13)),
+    ],
+)
+def test_prazo_do_trimestre_seguinte(fim, prazo):
+    assert vigia.prazo_do_seguinte(fim) == prazo
+
+
+def _local(tmp_path, monkeypatch, arquivo, conteudo, **item):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / arquivo).write_text(conteudo, encoding="utf-8")
+    return vigia.conferir_local({"nome": "x", "arquivo": arquivo, **item}, AGORA)
+
+
+YAML = "procedencia:\n  coletado_em: '2026-12-23'\njanela:\n  inicio: '2023-11-08'\n  fim: '2026-12-10'\n"
+
+
+def test_local_le_yaml(tmp_path, monkeypatch):
+    r = _local(tmp_path, monkeypatch, "c.yaml", YAML, campo="coletado_em", limite_dias=4)
+    assert r == ("ok", "dado de 23/12/2026")
+    r = _local(tmp_path, monkeypatch, "c.yaml", YAML, campo="fim", limite_dias=9)
+    assert r[0] == "problema" and "14 dias" in r[1]
+
+
+def test_local_le_json_de_uma_linha(tmp_path, monkeypatch):
+    r = _local(tmp_path, monkeypatch, "c.json", '{"dia": "2026-12-23"}', campo="dia", limite_dias=4)
+    assert r[0] == "ok"
+
+
+def test_local_trimestre_vencido_no_csv(tmp_path, monkeypatch):
+    conteudo = "\ufeffperiodo,data_fim\r\n2026-Q2,2026-06-30\r\n2026-Q1,2026-03-31\r\n"
+    r = _local(tmp_path, monkeypatch, "p.csv", conteudo, campo="data_fim", trimestral=True)
+    assert r[0] == "problema"
+    assert "30/06/2026" in r[1] and "14/12/2026" in r[1]
+
+
+@pytest.mark.parametrize("arquivo, conteudo", [("c.yaml", "outro: 1\n"), ("p.csv", "a,b\n1,2\n")])
+def test_local_sem_a_data_e_problema(tmp_path, monkeypatch, arquivo, conteudo):
+    r = _local(tmp_path, monkeypatch, arquivo, conteudo, campo="fim", limite_dias=9)
+    assert r[0] == "problema"
+
+
+def test_local_devolve_codigo_e_nao_usa_rede(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(vigia, "baixar", lambda url: pytest.fail("usou a rede"))
+    (tmp_path / "c.yaml").write_text("fim: '2020-01-01'\n", encoding="utf-8")
+    item = {"nome": "x", "arquivo": "c.yaml", "campo": "fim", "limite_dias": 9}
+    (tmp_path / "vigia.json").write_text(json.dumps([item]), encoding="utf-8")
+    assert vigia.main(["--local", "vigia.json"]) == 1
+    (tmp_path / "vigia.json").write_text("[]", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        vigia.main(["--local", "vigia.json"])

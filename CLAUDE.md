@@ -97,6 +97,10 @@ O `vigia.yml` mora aqui, e não no `convencoes-claude`, porque o GitHub desliga 
 de repositório público parado há 60 dias, e este recebe commit todo dia. Ficou vermelho?
 O resumo da execução diz qual painel e por quê. Painel novo na conta: acrescente a `ALVOS`.
 
+**Repositório privado não entra em `ALVOS`**: este arquivo e o log do workflow são públicos.
+Ele roda este mesmo `scripts/vigia.py` dentro de si (`--local vigia.json`), o que dispensa
+token de acesso. Mudar o formato do `vigia.json` ou a opção `--local` quebra o vigia deles.
+
 Os quatro horários extras do `daily.yml` não são redundância: a publicação espera o
 fechamento consolidado do bitcoin, e o run das 21h grava `data/` e adia `docs/` + e-mail
 quando a barra ainda não está no Yahoo. O e-mail sai uma vez por pregão
