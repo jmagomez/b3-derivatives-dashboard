@@ -29,7 +29,8 @@ Dashboard diário dos principais contratos de derivativos e indicadores do merca
 - **BCB SGS**: `api.bcb.gov.br` — CDI (12), Selic (11), PTAX (1), IPCA (433), desde 2020.
   A série **7 (Ibovespa à vista) foi descontinuada**: responde HTTP 200 com corpo vazio para qualquer intervalo, inclusive 2020. Nunca gerou dados e o gráfico correspondente nunca renderizou — foi substituída por `^BVSP` no Yahoo.
 - **Yahoo Finance** (via `yfinance`): `^GSPC` (S&P 500), `^IXIC` (Nasdaq Composite), `BTC-USD` (Bitcoin) e `^BVSP` (Ibovespa à vista), desde 02/01/2020.
-  Não há alternativa gratuita e estável para S&P 500 e Nasdaq Composite com histórico diário longo: os índices são licenciados e a redistribuição é paga; o Stooq bloqueia acesso programático; o FRED publica o S&P 500 mas não o Nasdaq Composite.
+  Não há alternativa gratuita e estável para S&P 500 e Nasdaq Composite com histórico diário longo: os índices são licenciados e a redistribuição é paga; o Stooq bloqueia acesso programático; o FRED publica os dois, mas o S&P só nos últimos ~10 anos, e costuma não responder ao runner do GitHub.
+  Quando o Yahoo deixa um pregão em branco, `scripts/fechamento_oficial.py` completa com a B3 (Ibovespa) e o FRED (S&P 500 e Nasdaq).
   **Somente fechamentos consolidados são gravados** — a barra da sessão em curso, que o Yahoo devolve com valor intradiário, é descartada. O corte é **por ativo**, não uma data única, porque cada mercado fecha num horário diferente: NY às 20:00/21:00 UTC, B3 às 21:00 UTC e a barra diária do bitcoin só à meia-noite UTC. Com o agendamento às 00:00 UTC as quatro séries do pregão anterior já estão fechadas, mas a regra por ativo mantém a coleta correta mesmo se o horário mudar.
 - **EIA (U.S. Energy Information Administration)**: `api.eia.gov/v2/petroleum/pri/spt` — Brent Dated (RBRTE), WTI Spot (RWTC) e produtos (gasolina, diesel/heating oil, jet fuel), desde 2020. Requer uma chave de API gratuita.
 
