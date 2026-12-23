@@ -38,13 +38,13 @@ MONTH = {
 
 TRACKED = {
     "DI1": "DI Futuro",
-    "DOL": "Dolar Futuro",
+    "DOL": "Dólar Futuro",
     "IND": "Ibovespa Futuro",
     "DDI": "Cupom Cambial (DDI)",
     "FRC": "FRA de Cupom (FRC)",
     "BGI": "Boi Gordo",
     "CCM": "Milho",
-    "ICF": "Cafe Arabica",
+    "ICF": "Café Arábica",
     "SJC": "Soja",
 }
 
@@ -81,7 +81,7 @@ MARKETS = {
     "sp500": ("SP500", "S&P 500"),
     "nasdaq": ("NASDAQ", "Nasdaq Composite"),
     "btc": ("BTC", "Bitcoin"),
-    "ibov": ("IBOV", "Ibovespa a vista"),
+    "ibov": ("IBOV", "Ibovespa à vista"),
 }
 
 

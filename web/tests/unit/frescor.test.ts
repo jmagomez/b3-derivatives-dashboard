@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   diasDesde,
   fontesAtrasadas,
+  geradoEm,
   idadeDaPublicacao,
   publicacaoTravada,
   LIMITE_PUBLICACAO_DIAS,
@@ -98,5 +99,19 @@ describe('publicação travada', () => {
     // emenda de feriado sem acusar defeito que não existe.
     expect(LIMITE_PUBLICACAO_DIAS).toBeGreaterThanOrEqual(5);
     expect(publicacaoTravada({ generated_at: '2026-12-13T09:00:00' }, AGORA)).toBeNull();
+  });
+});
+
+describe('geradoEm', () => {
+  it('mostra a hora de Brasília, e não a data UTC do dia seguinte', () => {
+    const texto = geradoEm({
+      generated_at: '2026-12-24T00:12:00',
+      generated_at_utc: '2026-12-24T00:12:05+00:00',
+    });
+    expect(texto).toBe('23/12/2026, 21:12 (Brasília)');
+  });
+
+  it('sem carimbo legível não inventa data', () => {
+    expect(geradoEm({ generated_at: 'x' })).toBeNull();
   });
 });

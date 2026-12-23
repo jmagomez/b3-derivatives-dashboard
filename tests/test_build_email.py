@@ -133,3 +133,52 @@ class TestRefHtml:
 
     def test_item_sem_data_nao_quebra(self):
         assert build_email.ref_html({}) == "-"
+
+
+class TestCorpoDoEmail:
+    """O corpo inteiro, e nao so as funcoes: os defeitos estavam na montagem."""
+
+    def _corpo(self, tmp_path, monkeypatch):
+        import json
+
+        resumo = {
+            "generated_at": "2026-12-24T00:12:00",
+            "generated_at_utc": "2026-12-24T00:12:05+00:00",
+            "last_date": "2026-12-23",
+            "items": [
+                {"label": "DI Futuro", "unit": "% a.a.", "date": "2026-12-23", "value": 13.552,
+                 "variation": -4.7, "var_unit": "bps", "venc": "Z27"},
+                {"label": "S&P 500", "unit": "pontos", "date": "2026-12-23", "value": 7318.07,
+                 "variation": -0.42, "var_unit": "pct", "venc": None},
+            ],
+        }  # fmt: skip
+        entrada, saida = tmp_path / "s.json", tmp_path / "e.html"
+        entrada.write_text(json.dumps(resumo), encoding="utf-8")
+        monkeypatch.setattr(build_email, "SUMMARY", str(entrada))
+        monkeypatch.setattr(build_email, "OUT", str(saida))
+        build_email.main()
+        return saida.read_text(encoding="utf-8")
+
+    def test_taxa_sai_com_tres_casas_e_preco_com_duas(self, tmp_path, monkeypatch):
+        corpo = self._corpo(tmp_path, monkeypatch)
+        assert "13,552" in corpo
+        assert "7.318,07<" in corpo
+
+    def test_cada_valor_traz_a_unidade(self, tmp_path, monkeypatch):
+        corpo = self._corpo(tmp_path, monkeypatch)
+        assert "% a.a.</span>" in corpo and "pontos</span>" in corpo
+
+    def test_datas_em_formato_brasileiro_e_hora_de_brasilia(self, tmp_path, monkeypatch):
+        corpo = self._corpo(tmp_path, monkeypatch)
+        assert "fechamento de 23/12/2026" in corpo
+        # 00h12 UTC de 24/12 ainda e 23/12 em Brasilia.
+        assert "23/12/2026, 21h12 (Brasília)" in corpo
+        assert "2026-12" not in corpo
+
+    def test_item_sem_vencimento_nao_mostra_parenteses_vazio(self, tmp_path, monkeypatch):
+        assert "()" not in self._corpo(tmp_path, monkeypatch)
+
+    def test_texto_acentuado(self, tmp_path, monkeypatch):
+        corpo = self._corpo(tmp_path, monkeypatch)
+        for sem_acento in ("Precos", " posicao ", "pregao", "variacao", "negocio", "sessoes"):
+            assert sem_acento not in corpo

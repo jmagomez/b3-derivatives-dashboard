@@ -65,6 +65,38 @@ export function fontesAtrasadas(
     .sort((a, b) => a.chave.localeCompare(b.chave));
 }
 
+function instanteDaGeracao(summary: {
+  generated_at: string;
+  generated_at_utc?: string | undefined;
+}): number | null {
+  const bruto = summary.generated_at_utc ?? summary.generated_at;
+  if (!bruto) return null;
+  const comFuso = /[Z+]|[+-]\d{2}:\d{2}$/.test(bruto) ? bruto : `${bruto}Z`;
+  const t = Date.parse(comFuso);
+  return Number.isNaN(t) ? null : t;
+}
+
+/**
+ * "23/12/2026, 21:12 (Brasília)". O rodape mostrava o instante cru, em UTC e sem
+ * dizer o fuso: a rodada das 21h aparecia com a data do dia seguinte.
+ */
+export function geradoEm(summary: {
+  generated_at: string;
+  generated_at_utc?: string | undefined;
+}): string | null {
+  const t = instanteDaGeracao(summary);
+  if (t === null) return null;
+  const texto = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(t);
+  return `${texto} (Brasília)`;
+}
+
 /**
  * Ha quantos dias este bundle foi gerado, ou `null` se o carimbo nao for lido.
  *
@@ -76,11 +108,8 @@ export function idadeDaPublicacao(
   summary: { generated_at: string; generated_at_utc?: string | undefined },
   agora: Date = new Date(),
 ): number | null {
-  const bruto = summary.generated_at_utc ?? summary.generated_at;
-  if (!bruto) return null;
-  const comFuso = /[Z+]|[+-]\d{2}:\d{2}$/.test(bruto) ? bruto : `${bruto}Z`;
-  const t = Date.parse(comFuso);
-  if (Number.isNaN(t)) return null;
+  const t = instanteDaGeracao(summary);
+  if (t === null) return null;
   return Math.max(0, Math.floor((agora.getTime() - t) / MS_POR_DIA));
 }
 
