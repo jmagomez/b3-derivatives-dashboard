@@ -7,7 +7,7 @@ pandas>=3.0.5
 numpy>=2.5.1
 # 2.32.0 e a versao que corrigiu o vazamento de credencial em redirecionamento
 # (CVE-2024-35195); abaixo disso nao ha motivo para ficar.
-requests>=2.32
+requests>=2.34.2
 lxml>=6.1.1
 html5lib>=1.1
 # Indices globais / BTC / Ibovespa a vista (scripts/fetch_markets.py). O yfinance
