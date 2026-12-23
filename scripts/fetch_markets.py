@@ -130,6 +130,45 @@ def normaliza(bruto: dict, agora=None) -> pd.DataFrame:
     return out[COLS]
 
 
+def completa_ponta(fechamentos: pd.Series, meta: dict | None) -> pd.Series:
+    """Acrescenta o ultimo negocio quando a barra diaria do pregao nao veio.
+
+    O Yahoo as vezes devolve nula a barra do ultimo pregao dos indices (22/12/2026:
+    S&P 500, Nasdaq e Ibovespa), mas informa o ultimo negocio, com data e hora, em
+    `regularMarketPrice`. Encerrado o pregao, ele e o fechamento. Se o pregao ainda
+    estiver aberto, quem descarta o dia e `normaliza`, pela regra de `barra_fechada`.
+    Nada e estimado: sem preco ou sem horario, a serie volta como veio.
+    """
+    meta = meta or {}
+    preco, quando = meta.get("regularMarketPrice"), meta.get("regularMarketTime")
+    fuso = meta.get("exchangeTimezoneName")
+    if not preco or quando is None or not fuso or fechamentos.empty:
+        return fechamentos
+    # yfinance 0.2 entrega segundos desde 1970; a 1.x, um Timestamp.
+    if not isinstance(quando, pd.Timestamp):
+        quando = pd.Timestamp(quando, unit="s", tz="UTC")
+    dia = quando.tz_convert(fuso).normalize()
+    if dia.date() <= max(fechamentos.index).date():
+        return fechamentos
+    if fechamentos.index.tz is None:
+        dia = dia.tz_localize(None)
+    else:
+        dia = pd.Timestamp(dia.date()).tz_localize(fechamentos.index.tz)
+    return pd.concat([fechamentos, pd.Series([float(preco)], index=[dia])])
+
+
+def mescla(antigo: pd.DataFrame, novo: pd.DataFrame) -> pd.DataFrame:
+    """Junta por CELULA: o valor novo prevalece, e o vazio nunca apaga o gravado.
+
+    A versao anterior trocava a linha inteira da data. Se um ticker falhasse numa
+    rodada, os fechamentos ja gravados dele viravam vazio na janela rebuscada: em
+    22/10/2026 sumiram oito pregoes do S&P 500, e em 01/09 e 16/12 o ultimo pregao
+    dos tres indices. Rodadas seguintes recompuseram.
+    """
+    junto = novo.set_index("date").combine_first(antigo.set_index("date"))
+    return junto.sort_index().rename_axis("date").reset_index()[COLS]
+
+
 def busca(start: dt.date, end: dt.date) -> dict:
     """Unico ponto que fala com a internet. Um ticker que falha nao derruba os outros."""
     try:
@@ -141,7 +180,8 @@ def busca(start: dt.date, end: dt.date) -> dict:
     bruto = {}
     for ticker in SERIES:
         try:
-            hist = yfinance.Ticker(ticker).history(
+            papel = yfinance.Ticker(ticker)
+            hist = papel.history(
                 start=start.isoformat(),
                 end=(end + dt.timedelta(days=1)).isoformat(),
                 interval="1d",
@@ -153,7 +193,14 @@ def busca(start: dt.date, end: dt.date) -> dict:
         if hist is None or hist.empty or "Close" not in hist:
             print(f"[fetch_markets] {ticker}: resposta vazia", file=sys.stderr)
             continue
-        bruto[ticker] = hist["Close"].dropna()
+        fechamentos = hist["Close"].dropna()
+        # O bitcoin negocia 24/7: o ultimo negocio dele nunca e um fechamento.
+        if ticker != "BTC-USD":
+            try:
+                fechamentos = completa_ponta(fechamentos, papel.history_metadata)
+            except Exception as exc:  # noqa: BLE001
+                print(f"[fetch_markets] {ticker}: ultimo negocio ignorado: {exc}", file=sys.stderr)
+        bruto[ticker] = fechamentos
     return bruto
 
 
@@ -179,11 +226,7 @@ def update(start=INICIO, end=None):
         print("[fetch_markets] nada novo apos o corte da sessao em curso.")
         return
 
-    combinado = (
-        pd.concat([antigo, novo], ignore_index=True)
-        .drop_duplicates(subset=["date"], keep="last")
-        .sort_values("date")
-    )
+    combinado = mescla(antigo, novo)
     os.makedirs(os.path.dirname(CSV_PATH), exist_ok=True)
     combinado.to_csv(CSV_PATH, index=False)
     cobertura = {c: int(combinado[c].notna().sum()) for c in SERIES.values()}

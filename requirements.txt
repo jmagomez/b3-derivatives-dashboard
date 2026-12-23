@@ -7,16 +7,13 @@ pandas>=3.0.5
 numpy>=2.5.1
 # 2.32.0 e a versao que corrigiu o vazamento de credencial em redirecionamento
 # (CVE-2024-35195); abaixo disso nao ha motivo para ficar.
-requests>=2.32
+requests>=2.34.2
 lxml>=6.1.1
 html5lib>=1.1
 # Indices globais / BTC / Ibovespa a vista (scripts/fetch_markets.py). O yfinance
 # cuida do handshake de cookie/crumb do Yahoo.
 #
-# ATENCAO ao teto: a biblioteca ja esta em 1.9.x, e `<0.3` congela o projeto na
-# linha 0.2, que nao recebe mais correcao. Subir o teto NAO e mudanca de piso --
-# e troca de major, com risco de mudanca de assinatura em `download`/`Ticker`, e
-# so pode ser feita com rede para conferir o retorno contra o publicado. Fica
-# registrado como divida, com a razao, em vez de subir no escuro junto com os
-# pisos acima.
-yfinance>=0.2.50,<0.3
+# Teto por versao menor, como no oil-gas-financial-dashboard: a biblioteca segue
+# um endpoint sem contrato, e subir de versao pede medicao (a de 23/12/2026, que
+# trocou a linha 0.2 pela 1.9, esta no CLAUDE.md).
+yfinance>=1.9.0,<1.10

@@ -1,9 +1,8 @@
-"""Diagnostico do yfinance: o que muda se o teto `<0.3` for levantado.
+"""Diagnostico do yfinance: o que conferir antes de subir o teto de versao.
 
-Nao corrige nada e nao mexe em requirements. Existe porque o teto de versao
-deste repositorio virou divida: `yfinance>=0.2.50,<0.3` congela a biblioteca na
-linha 0.2 enquanto o upstream ja esta em 1.9.x, e subir um MAJOR sem evidencia
-e exatamente o tipo de aposta que o projeto nao faz.
+Nao corrige nada e nao mexe em requirements. O teto (`requirements.txt`) existe
+porque a biblioteca segue um endpoint sem contrato; subi-lo sem evidencia e
+aposta. A troca da linha 0.2 pela 1.9, em 23/12/2026, esta no CLAUDE.md.
 
 O que ele responde, em duas camadas:
 
@@ -20,8 +19,8 @@ O que ele responde, em duas camadas:
 
 Como usar a saida para decidir o teto:
 
-  - as duas camadas OK na 0.2.x = baseline registrada;
-  - instale `yfinance>=1.9,<2` num ambiente separado, rode de novo e compare.
+  - as duas camadas OK na versao em uso = baseline registrada;
+  - instale a versao candidata num ambiente separado, rode de novo e compare.
     Mesmas colunas, mesmo indice, mesma contagem de barras para a mesma janela
     => o teto pode subir, com esta saida colada no PR. Qualquer diferenca de
     forma => o teto fica, e a diferenca vira issue com numero.

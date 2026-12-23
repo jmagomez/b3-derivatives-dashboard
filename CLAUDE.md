@@ -137,19 +137,20 @@ commitando em `data/` ao mesmo tempo é a forma mais rápida de perder históric
   numpy 2.5.x — e oito PRs do Dependabot ficaram abertos desde julho dizendo exatamente isso. Os
   pisos agora acompanham o que a CI instala (run 19/12 verde com pandas 3.1.x). Exceções
   deliberadas, cada uma com a razão escrita no próprio arquivo: `ruff` fica **pinado**, porque
-  regra nova reprova commit alheio; `yfinance` fica com teto `<0.3` mesmo com a biblioteca em
-  1.9.x, porque subir major exige rede para conferir o retorno — é dívida registrada, não
-  descuido.
-- **O teto do `yfinance` é dívida medida, não palpite.** `yfinance>=0.2.50,<0.3` congela a
-  biblioteca na linha 0.2 com o upstream em 1.9.x. `scripts/diagnostico_yfinance.py` separa as
-  duas perguntas que a decisão exige: **assinatura** (roda sem rede) e **forma do retorno**
-  (precisa de rede, e o script diz quando não a teve, em vez de deixar o leitor supor). O que já
-  está medido, em 21/12/2026: os quatro parâmetros que `fetch_markets.py` passa
-  (`start`, `end`, `interval`, `auto_adjust`) existem **nas duas versões**; a diferença entre
-  elas é que a 1.x **removeu `proxy`** de `history`, parâmetro que este repositório não usa. Ou
-  seja, o risco restante não é de chamada — é de **forma do retorno**, e só uma execução com
-  rede fecha isso. Até lá o teto fica, e o PR que o levantar precisa trazer a saída das duas
-  camadas colada nele.
+  regra nova reprova commit alheio; `yfinance` tem teto por versão menor (`<1.10`), porque
+  segue um endpoint sem contrato e cada subida pede medição.
+- **O teto do `yfinance` sobe com medição.** Era `<0.3` e passou a `>=1.9.0,<1.10` em 23/12/2026.
+  O que foi medido: os 3.488 fechamentos de S&P 500 e Ibovespa em comum com o
+  `ibov-spx-pe-dashboard` (que coleta com a 1.9.0) são iguais aos gravados aqui com a 0.2.x, e a
+  mesma resposta simulada do Yahoo sai com as mesmas colunas, índice e valores nas duas versões.
+  Nasdaq e bitcoin não entraram na comparação de valores, mas usam a mesma chamada. Diferença
+  encontrada: `regularMarketTime` vem como inteiro na 0.2 e como `Timestamp` na 1.x.
+- **Vazio não apaga fechamento gravado.** `fetch_markets.mescla` junta por célula. Antes a linha
+  inteira da data era trocada, e um ticker que falhasse zerava os próprios valores na janela
+  rebuscada: em 22/10/2026 sumiram oito pregões do S&P 500 (recompostos depois).
+- **Barra do último pregão nula no Yahoo.** `fetch_markets.completa_ponta` usa o último negócio
+  informado pelo próprio Yahoo, e só depois do fechamento (`barra_fechada`). Não vale para o
+  bitcoin, que negocia 24/7.
 - **`raw.githubusercontent.com` serve conteúdo velho por minutos.** A conferência pós-deploy compara
   contra o carimbo que o próprio job de build emitiu (job output), não contra o raw.
 

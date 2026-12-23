@@ -132,3 +132,70 @@ def test_ticker_ausente_nao_derruba_os_outros(bruto):
 def test_entrada_vazia_devolve_quadro_vazio():
     df = fetch_markets.normaliza({}, agora=AS_02H_UTC)
     assert df.empty and list(df.columns) == fetch_markets.COLS
+
+
+# --- mescla por celula ---------------------------------------------------------
+
+
+def _quadro(linhas):
+    return pd.DataFrame(linhas, columns=fetch_markets.COLS)
+
+
+def test_ticker_que_falhou_nao_apaga_o_que_ja_estava_gravado():
+    """22/10/2026: o S&P falhou na rodada e oito pregoes gravados viraram vazio."""
+    d1, d2 = dt.date(2026, 10, 20), dt.date(2026, 10, 21)
+    nan = float("nan")
+    antigo = _quadro([(d1, 7000.0, 24000.0, 80000.0, 170000.0)])
+    novo = _quadro([(d1, nan, 24001.0, 80000.0, 170000.0), (d2, nan, 24100.0, 81000.0, 171000.0)])
+    r = fetch_markets.mescla(antigo, novo).set_index("date")
+    assert r.loc[d1, "sp500"] == 7000.0
+    assert r.loc[d1, "nasdaq"] == 24001.0, "o valor novo, quando existe, prevalece"
+    assert pd.isna(r.loc[d2, "sp500"]), "sem valor em lugar nenhum continua vazio"
+    assert list(r.reset_index().columns) == fetch_markets.COLS
+
+
+def test_mescla_com_arquivo_inexistente():
+    novo = _quadro([(dt.date(2026, 10, 21), 1.0, 2.0, 3.0, 4.0)])
+    r = fetch_markets.mescla(pd.DataFrame(columns=fetch_markets.COLS), novo)
+    assert r.iloc[0].tolist() == novo.iloc[0].tolist()
+
+
+# --- ultimo negocio na falta da barra (22/12/2026) -------------------------------
+
+FECHOU_NY = pd.Timestamp("2026-12-22 16:05", tz="America/New_York")
+
+
+def _sp_ate_21():
+    return pd.Series([7349.16], index=pd.DatetimeIndex(["2026-12-21"], tz="America/New_York"))
+
+
+def _meta(quando):
+    return {
+        "regularMarketPrice": 7318.07,
+        "regularMarketTime": quando,
+        "exchangeTimezoneName": "America/New_York",
+    }
+
+
+@pytest.mark.parametrize("quando", [FECHOU_NY, int(FECHOU_NY.timestamp())])
+def test_ultimo_negocio_completa_o_pregao_encerrado(quando):
+    s = fetch_markets.completa_ponta(_sp_ate_21(), _meta(quando))
+    agora = dt.datetime(2026, 12, 23, 0, 0, tzinfo=dt.UTC)
+    r = fetch_markets.normaliza({"^GSPC": s}, agora=agora).set_index("date")
+    assert r.loc[dt.date(2026, 12, 22), "sp500"] == pytest.approx(7318.07)
+
+
+def test_ultimo_negocio_com_pregao_aberto_nao_entra():
+    aberto = pd.Timestamp("2026-12-22 11:00", tz="America/New_York")
+    s = fetch_markets.completa_ponta(_sp_ate_21(), _meta(aberto))
+    agora = dt.datetime(2026, 12, 22, 16, 15, tzinfo=dt.UTC)
+    r = fetch_markets.normaliza({"^GSPC": s}, agora=agora)
+    assert r["date"].max() == dt.date(2026, 12, 21)
+
+
+def test_ultimo_negocio_nao_troca_barra_existente_nem_inventa():
+    s = _sp_ate_21()
+    mesmo_dia = pd.Timestamp("2026-12-21 16:05", tz="America/New_York")
+    assert fetch_markets.completa_ponta(s, _meta(mesmo_dia)).equals(s)
+    assert fetch_markets.completa_ponta(s, {}).equals(s)
+    assert fetch_markets.completa_ponta(s, _meta(None)).equals(s)
