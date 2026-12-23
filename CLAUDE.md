@@ -97,6 +97,12 @@ fechamento consolidado do bitcoin, e o run das 21h grava `data/` e adia `docs/` 
 quando a barra ainda não está no Yahoo. O e-mail sai uma vez por pregão
 (`steps.upd.outputs.novo`), não uma vez por execução.
 
+O pregão é marcado como publicado no commit, **antes** do envio. Se o envio falhar, as
+retentativas não reenviam: rode o `daily.yml` à mão (*Run workflow*), que envia o e-mail do
+último pregão publicado mesmo com `novo=false`. Foi assim que o e-mail de 22/12/2026 se perdeu:
+a `action-send-mail` v24 não completa mais o remetente e recusa `from` sem `<endereço>`, o que
+a v6 fazia sozinha. `tests/test_remetente_email.py` barra a volta desse formato.
+
 `daily.yml` e `backfill.yml` dividem o `concurrency: atualizacao-dados`. Dois jobs
 commitando em `data/` ao mesmo tempo é a forma mais rápida de perder histórico.
 
