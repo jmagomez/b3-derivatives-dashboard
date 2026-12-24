@@ -33,6 +33,12 @@ publicos. Ele roda este mesmo script dentro de si, com
 
 e o vigia.json dele diz que arquivos ler (ver `conferir_local`). Assim nenhum
 token de acesso precisa existir, e nada do privado aparece aqui.
+
+Quem vigia o vigia? O agendador do GitHub descarta execucoes: de 04 a 24/12/2026
+o daily.yml rodou 50 vezes onde o cron pedia cerca de 100, e o primeiro horario
+deste vigia (24/12) nao saiu. Por isso ele tem dois gatilhos (o horario e o fim
+do deploy), e um vigia.json pode ter um item {"nome", "vigia_de", "limite_dias"}
+que confere, de outro repositorio, ha quantos dias o daqui rodou.
 """
 
 import argparse
@@ -54,6 +60,9 @@ DONO = "jmagomez"
 SITE = f"https://{DONO}.github.io"
 CRU = f"https://raw.githubusercontent.com/{DONO}"
 API = f"https://api.github.com/repos/{DONO}"
+
+# Prefixo do "name:" de vigia.yml e de vigia-apos-deploy.yml.
+NOME_DO_VIGIA = "Vigia dos paineis"
 
 CARENCIA = timedelta(hours=3)
 TENTATIVAS = 3
@@ -279,11 +288,38 @@ def _ler_local(item: dict, texto: str) -> date:
     return _data(m[1])
 
 
+def conferir_vigia(
+    repo: str, agora: datetime, limite_dias: int, baixar: Callable[[str], str]
+) -> tuple[str, str]:
+    """Ha quantos dias o vigia de `repo` (publico) rodou, por qualquer gatilho.
+
+    API fora do ar ou no limite de consultas nao e defeito do vigia: sai como
+    "nao lido", visivel no resumo, sem reprovar.
+    """
+    try:
+        r = json.loads(baixar(f"{API}/{repo}/actions/runs?status=completed&per_page=100"))
+        dias = [x["created_at"] for x in r["workflow_runs"] if x["name"].startswith(NOME_DO_VIGIA)]
+    except (OSError, ValueError, KeyError) as e:
+        return "não lido", f"não consegui consultar as execuções ({e})"
+    if not dias:
+        return "problema", "nenhuma execução do vigia entre as 100 mais recentes do repositório"
+    ultima = datetime.fromisoformat(max(dias).replace("Z", "+00:00"))
+    if agora - ultima > timedelta(days=limite_dias):
+        return "problema", (
+            f"a última execução do vigia foi em {ultima:%d/%m/%Y}, "
+            f"há {(agora - ultima).days} dias (o limite é {limite_dias})"
+        )
+    return "ok", f"o vigia rodou em {ultima:%d/%m/%Y}"
+
+
 def conferir_local(item: dict, agora: datetime) -> tuple[str, str]:
     """Idade do dado de um arquivo do proprio repositorio, sem rede.
 
     item: {"nome", "arquivo", "campo", e "limite_dias": N ou "trimestral": true}
+    ou, unico que usa a rede: {"nome", "vigia_de": repositorio, "limite_dias": N}
     """
+    if "vigia_de" in item:
+        return conferir_vigia(item["vigia_de"], agora, item["limite_dias"], baixar)
     try:
         with open(item["arquivo"], encoding="utf-8-sig") as f:
             dado = _ler_local(item, f.read())

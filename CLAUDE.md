@@ -92,6 +92,7 @@ cálculo continuam no pipeline Python, que é a parte auditada.
 | `daily.yml` | `scripts/update.py`, commit de `data/` e `docs/`, e-mail | `0 0 * * *` (21h BRT) e retentativas `0 3,6,9,12 * * *`; ou manual | **sim** |
 | `backfill.yml` | histórico desde 2020 | só `workflow_dispatch` | **sim** |
 | `vigia.yml` | `scripts/vigia.py`: compara o site no ar com o repositório, em **todos** os painéis da conta, e a idade do dado de cada um | `47 12 * * *` (9h47 BRT); ou manual | não (`contents: read`) |
+| `vigia-apos-deploy.yml` | o mesmo `scripts/vigia.py` | **conclusão** do `deploy.yml` | não (`contents: read`) |
 
 O `vigia.yml` mora aqui, e não no `convencoes-claude`, porque o GitHub desliga agendamento
 de repositório público parado há 60 dias, e este recebe commit todo dia. Ficou vermelho?
@@ -100,6 +101,12 @@ O resumo da execução diz qual painel e por quê. Painel novo na conta: acresce
 **Repositório privado não entra em `ALVOS`**: este arquivo e o log do workflow são públicos.
 Ele roda este mesmo `scripts/vigia.py` dentro de si (`--local vigia.json`), o que dispensa
 token de acesso. Mudar o formato do `vigia.json` ou a opção `--local` quebra o vigia deles.
+
+**O agendador do GitHub descarta execuções, não só atrasa.** De 04 a 24/12/2026 o `daily.yml`
+rodou 50 vezes onde o cron pedia cerca de 100, com atraso de até 9 horas. Um horário por dia não
+garante nada: por isso o vigia também roda no fim do deploy, e o `vigia.json` do benchmarking
+confere se ele rodou nos últimos dias (`vigia_de`). Os nomes dos dois workflows têm de começar
+com "Vigia dos paineis": é por ele que a conferência os encontra.
 
 Os quatro horários extras do `daily.yml` não são redundância: a publicação espera o
 fechamento consolidado do bitcoin, e o run das 21h grava `data/` e adia `docs/` + e-mail
