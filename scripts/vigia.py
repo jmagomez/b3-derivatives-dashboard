@@ -25,9 +25,20 @@ Problema encontrado: codigo 1, o job fica vermelho e o GitHub manda o e-mail de
 
 Nao precisa de segredo: tudo o que le e publico. GITHUB_TOKEN, se houver, so
 aumenta o limite de consultas da API.
+
+Repositorio PRIVADO nao entra em ALVOS: este arquivo e o log deste workflow sao
+publicos. Ele roda este mesmo script dentro de si, com
+
+    python scripts/vigia.py --local vigia.json
+
+e o vigia.json dele diz que arquivos ler (ver `conferir_local`). Assim nenhum
+token de acesso precisa existir, e nada do privado aparece aqui.
 """
 
+import argparse
 import calendar
+import csv
+import io
 import json
 import os
 import re
@@ -92,6 +103,42 @@ def _ibov(texto: str) -> date:
     return date(int(m[3]), int(m[2]), int(m[1]))
 
 
+def _boletim(texto: str) -> date:
+    m = re.search(r"Data de refer[eê]ncia: (\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4})", texto)
+    if not m:
+        raise ValueError('"Data de referência" ausente')
+    return _data(m[1])
+
+
+def _data(texto: str) -> date:
+    """AAAA-MM-DD ou DD/MM/AAAA."""
+    if "/" in texto:
+        dia, mes, ano = map(int, texto.split("/"))
+        return date(ano, mes, dia)
+    return date.fromisoformat(texto[:10])
+
+
+def _trimestre_das_petroleiras(texto: str) -> date:
+    """Fim do trimestre da empresa mais atrasada, nao da mais adiantada."""
+    m = re.search(r'"mais_antigo"\s*:\s*"Q([1-4]) (\d{4})"', texto)
+    if not m:
+        raise ValueError('"mais_antigo" ausente')
+    mes = int(m[1]) * 3
+    return date(int(m[2]), mes, calendar.monthrange(int(m[2]), mes)[1])
+
+
+def prazo_do_seguinte(fim: date) -> date:
+    """Ate quando o trimestre seguinte a `fim` tem de ter entrado.
+
+    75 dias depois de ele acabar; 100 para o 4T, que sai com o balanco anual
+    (a Petrobras divulga no inicio de marco).
+    """
+    mes = fim.month % 12 + 3
+    ano = fim.year + (fim.month == 12)
+    seguinte = date(ano, mes, calendar.monthrange(ano, mes)[1])
+    return seguinte + timedelta(days=100 if mes == 12 else 75)
+
+
 @dataclass(frozen=True)
 class Alvo:
     repo: str
@@ -101,6 +148,8 @@ class Alvo:
     # Dias corridos entre a data do dado e hoje. Folga sobre o ritmo normal da
     # fonte: diario cobre feriado emendado; ANP e Focus cobrem o atraso deles.
     limite_dias: int = 0
+    # Dado de balanco: vale o prazo de divulgacao, nao uma contagem de dias.
+    trimestral: bool = False
 
 
 ALVOS = (
@@ -117,8 +166,23 @@ ALVOS = (
     Alvo("resumo-focus-public", "", "docs/index.html", _focus, 14),
     Alvo("anp-ppi-dashboard", "data/defasagem.json", "docs/data/defasagem.json", _anp, 28),
     Alvo("vendas-liquidos", "data/meta.json", "data/meta.json", _fim_do_mes("ultimo_completo"), 70),
-    Alvo("oil-gas-financial-dashboard", "app/data/dashboard_data.json", "dashboard_data.json"),
-    Alvo("oil-gas-financial-dashboard", "dashboard_oleo_gas.html", "dashboard_oleo_gas.html"),
+    Alvo(
+        "oil-gas-financial-dashboard",
+        "app/data/dashboard_data.json",
+        "dashboard_data.json",
+        _campo("pregao_mercado"),
+        6,
+    ),
+    Alvo(
+        "oil-gas-financial-dashboard",
+        "dashboard_oleo_gas.html",
+        "dashboard_oleo_gas.html",
+        _trimestre_das_petroleiras,
+        trimestral=True,
+    ),
+    # Semanal, de segunda, e a conferencia chega antes dele: 7 dias na propria
+    # segunda. Na terca, 8 dias significam que a edicao nao saiu.
+    Alvo("relatorio-ipca", "boletim.html", "boletim.html", _boletim, 7),
     Alvo("mcrisk-dashboard", "", "index.html"),
 )
 
@@ -146,6 +210,26 @@ def baixar(url: str) -> str:
 def ultimo_commit(alvo: Alvo, baixar=baixar) -> datetime:
     r = json.loads(baixar(f"{API}/{alvo.repo}/commits?path={alvo.no_repo}&per_page=1"))
     return datetime.fromisoformat(r[0]["commit"]["committer"]["date"].replace("Z", "+00:00"))
+
+
+def idade_do_dado(
+    dado: date, agora: datetime, limite_dias: int, trimestral: bool = False
+) -> tuple[str, str]:
+    hoje = agora.astimezone(UTC).date()
+    if trimestral:
+        prazo = prazo_do_seguinte(dado)
+        if hoje > prazo:
+            return "problema", (
+                f"o último trimestre é o encerrado em {dado:%d/%m/%Y}; "
+                f"o seguinte deveria ter entrado até {prazo:%d/%m/%Y}"
+            )
+        return "ok", f"trimestre encerrado em {dado:%d/%m/%Y}"
+    dias = (hoje - dado).days
+    if dias > limite_dias:
+        return "problema", (
+            f"dado parado em {dado:%d/%m/%Y}, há {dias} dias (o limite é {limite_dias})"
+        )
+    return "ok", f"dado de {dado:%d/%m/%Y}"
 
 
 def conferir(alvo: Alvo, agora: datetime, baixar=baixar) -> tuple[str, str]:
@@ -176,12 +260,38 @@ def conferir(alvo: Alvo, agora: datetime, baixar=baixar) -> tuple[str, str]:
         dado = alvo.data(na_main)
     except (ValueError, KeyError, IndexError) as e:
         return "problema", f"não achei a data do dado: o formato mudou ({e})"
-    dias = (agora.astimezone(UTC).date() - dado).days
-    if dias > alvo.limite_dias:
-        return "problema", (
-            f"dado parado em {dado:%d/%m/%Y}, há {dias} dias (o limite é {alvo.limite_dias})"
-        )
-    return "ok", f"dado de {dado:%d/%m/%Y}"
+    return idade_do_dado(dado, agora, alvo.limite_dias, alvo.trimestral)
+
+
+def _ler_local(item: dict, texto: str) -> date:
+    nome = item["campo"]
+    if item["arquivo"].endswith(".csv"):
+        # utf-8-sig e a coluna inteira: a ultima linha nem sempre e a mais nova.
+        linhas = csv.DictReader(io.StringIO(texto))
+        datas = [_data(x[nome]) for x in linhas if x[nome]]
+        if not datas:
+            raise ValueError(f'coluna "{nome}" vazia')
+        return max(datas)
+    # YAML e JSON: "nome: data", com ou sem aspas nos dois lados.
+    m = re.search(rf"^[\s{{\"']*{re.escape(nome)}[\"']?\s*:\s*[\"']?([\d/-]{{10}})", texto, re.M)
+    if not m:
+        raise ValueError(f'campo "{nome}" ausente')
+    return _data(m[1])
+
+
+def conferir_local(item: dict, agora: datetime) -> tuple[str, str]:
+    """Idade do dado de um arquivo do proprio repositorio, sem rede.
+
+    item: {"nome", "arquivo", "campo", e "limite_dias": N ou "trimestral": true}
+    """
+    try:
+        with open(item["arquivo"], encoding="utf-8-sig") as f:
+            dado = _ler_local(item, f.read())
+    except (OSError, ValueError, KeyError) as e:
+        return "problema", f"não achei a data do dado em {item['arquivo']} ({e})"
+    if item.get("trimestral"):
+        return idade_do_dado(dado, agora, 0, trimestral=True)
+    return idade_do_dado(dado, agora, item["limite_dias"])
 
 
 def alertas_da_anp(baixar=baixar) -> list[str]:
@@ -193,8 +303,41 @@ def alertas_da_anp(baixar=baixar) -> list[str]:
     return [a["texto"] for a in r.get("alertas", []) if a.get("nivel") == "erro"]
 
 
-def main() -> int:
+def relatar(linhas: list[str], problemas: list[str]) -> int:
+    for p in problemas:
+        print(f"::error title=Painel com problema::{p}")
+    resumo = os.environ.get("GITHUB_STEP_SUMMARY")
+    if resumo:
+        titulo = f"{len(problemas)} problema(s)" if problemas else "Tudo em dia"
+        with open(resumo, "a", encoding="utf-8") as f:
+            f.write(f"## {titulo}\n\n| estado | painel | detalhe |\n|---|---|---|\n")
+            f.write("\n".join(linhas) + "\n")
+    return 1 if problemas else 0
+
+
+def vigiar_local(config: str, agora: datetime) -> int:
+    with open(config, encoding="utf-8") as f:
+        itens = json.load(f)
+    if not itens:
+        raise SystemExit(f"{config} está vazio: não há o que vigiar")
+    linhas, problemas = [], []
+    for item in itens:
+        estado, texto = conferir_local(item, agora)
+        linhas.append(f"| {estado} | {item['nome']} | {texto} |")
+        print(f"[vigia] {estado:<10} {item['nome']}: {texto}")
+        if estado == "problema":
+            problemas.append(f"{item['nome']}: {texto}")
+    return relatar(linhas, problemas)
+
+
+def main(args: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="Vigia dos paineis")
+    p.add_argument("--local", metavar="JSON", help="confere arquivos deste repositorio, sem rede")
+    config = p.parse_args(args).local
     agora = datetime.now(UTC)
+    if config:
+        return vigiar_local(config, agora)
+
     linhas, problemas = [], []
     for alvo in ALVOS:
         estado, texto = conferir(alvo, agora)
@@ -206,16 +349,7 @@ def main() -> int:
     for texto in alertas_da_anp():
         linhas.append(f"| problema | anp-ppi-dashboard, alertas | {texto} |")
         problemas.append(f"anp-ppi-dashboard: {texto}")
-
-    for p in problemas:
-        print(f"::error title=Painel com problema::{p}")
-    resumo = os.environ.get("GITHUB_STEP_SUMMARY")
-    if resumo:
-        titulo = f"{len(problemas)} problema(s)" if problemas else "Todos os painéis em dia"
-        with open(resumo, "a", encoding="utf-8") as f:
-            f.write(f"## {titulo}\n\n| estado | painel | detalhe |\n|---|---|---|\n")
-            f.write("\n".join(linhas) + "\n")
-    return 1 if problemas else 0
+    return relatar(linhas, problemas)
 
 
 if __name__ == "__main__":
