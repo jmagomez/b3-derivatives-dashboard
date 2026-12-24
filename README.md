@@ -98,7 +98,7 @@ O bloco `frescor` do `summary.json` traz a defasagem de cada fonte **calculada q
 
 Hoje o `deploy.yml` escuta a **conclusão** do pipeline diário, confere ao final que o `summary.json` publicado é o que aquele build empacotou, e o front recalcula as idades contra o relógio de quem lê. O aviso distingue duas causas que levam a lugares diferentes: **fonte parada** (problema na origem ou na coleta) e **página não republicada** (pipeline em dia, entrega travada).
 
-Por fora, o `vigia.yml` faz todo dia às 9h47 a mesma pergunta para todos os painéis da conta: o que está no ar é o que está no repositório, e o dado está em dia? Se a resposta for não, a execução falha e o GitHub manda o e-mail de aviso.
+Por fora, o vigia faz todo dia, às 9h47 (`vigia.yml`) e sempre que um deploy termina (`vigia-apos-deploy.yml`), a mesma pergunta para todos os painéis da conta: o que está no ar é o que está no repositório, e o dado está em dia? Se a resposta for não, a execução falha e o GitHub manda o e-mail de aviso.
 
 ### Bitcoin: card de resumo vs. gráfico
 

@@ -185,3 +185,53 @@ def test_local_devolve_codigo_e_nao_usa_rede(tmp_path, monkeypatch):
     (tmp_path / "vigia.json").write_text("[]", encoding="utf-8")
     with pytest.raises(SystemExit):
         vigia.main(["--local", "vigia.json"])
+
+
+def _execucoes(*pares):
+    corpo = json.dumps({"workflow_runs": [{"name": n, "created_at": d} for n, d in pares]})
+    return lambda url: corpo
+
+
+def test_vigia_do_vigia_aceita_qualquer_gatilho():
+    rede = _execucoes(
+        ("CI", "2026-12-24T11:00:00Z"),
+        ("Vigia dos paineis (apos o deploy)", "2026-12-24T10:00:00Z"),
+        ("Vigia dos paineis", "2026-12-20T13:00:00Z"),
+    )
+    r = vigia.conferir_vigia("b3-derivatives-dashboard", AGORA, 2, rede)
+    assert r == ("ok", "o vigia rodou em 24/12/2026")
+
+
+def test_vigia_parado_e_problema_e_outro_workflow_nao_conta():
+    rede = _execucoes(("CI", "2026-12-24T11:00:00Z"), ("Vigia dos paineis", "2026-12-20T12:00:00Z"))
+    estado, texto = vigia.conferir_vigia("b3-derivatives-dashboard", AGORA, 2, rede)
+    assert estado == "problema" and "20/12/2026" in texto and "4 dias" in texto
+    rede = _execucoes(("CI", "2026-12-24T11:00:00Z"))
+    assert vigia.conferir_vigia("b3-derivatives-dashboard", AGORA, 2, rede)[0] == "problema"
+
+
+def test_api_fora_do_ar_aparece_mas_nao_reprova(tmp_path, monkeypatch):
+    def cai(url):
+        raise OSError("403")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(vigia, "baixar", cai)
+    resumo = tmp_path / "r.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(resumo))
+    item = {"nome": "Vigia", "vigia_de": "b3-derivatives-dashboard", "limite_dias": 2}
+    (tmp_path / "vigia.json").write_text(json.dumps([item]), encoding="utf-8")
+    assert vigia.main(["--local", "vigia.json"]) == 0
+    assert "não lido" in resumo.read_text(encoding="utf-8")
+
+
+def test_nome_dos_workflows_do_vigia():
+    """O prefixo e a unica ligacao entre conferir_vigia e os workflows."""
+    pasta = os.path.join(os.path.dirname(__file__), "..", ".github", "workflows")
+    achados = 0
+    for arquivo in ("vigia.yml", "vigia-apos-deploy.yml"):
+        caminho = os.path.join(pasta, arquivo)
+        if os.path.exists(caminho):
+            with open(caminho, encoding="utf-8") as f:
+                assert f.readline().startswith(f"name: {vigia.NOME_DO_VIGIA}")
+            achados += 1
+    assert achados
