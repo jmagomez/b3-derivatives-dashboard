@@ -1,0 +1,31 @@
+name: Vigia dos paineis (apos o deploy)
+
+# O mesmo scripts/vigia.py do vigia.yml, por outro gatilho. O agendador do
+# GitHub descarta execucoes (metade das do daily.yml em 12/2026); o fim de um
+# workflow e evento, nao horario, e nao passa por essa fila.
+on:
+  workflow_run:
+    workflows:
+      - "Deploy do dashboard*"
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vigia
+  cancel-in-progress: true
+
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Conferir os paineis
+        run: python scripts/vigia.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
