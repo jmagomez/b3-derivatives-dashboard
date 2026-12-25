@@ -25,9 +25,9 @@
     --accent: 217 85% 45%;
     --up: 146 72% 26%;
     --down: 352 72% 42%;
-    /* L 38 dava 4,33:1 sobre a superfície clara -- reprova AA por pouco.
-       37 leva a 4,54. Medido, não estimado. */
-    --warn: 32 85% 37%;
+    /* O pior fundo não é o cartão branco, e sim o selo, que usa a própria cor
+       a 10% (bg-warn/10): L 37 dava 4,00:1 ali. 33 dá 4,77. Medido. */
+    --warn: 32 85% 33%;
   }
 
   .dark {
