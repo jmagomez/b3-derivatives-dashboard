@@ -95,6 +95,19 @@ def test_nome_e_limite_do_proprio_frescor_tem_precedencia():
     assert build_email.mensagens_atraso(frescor) == []
 
 
+def test_volta_de_feriado_emendado_nao_acusa_a_b3_de_parada():
+    """Natal de 2026: pregao em 23/12 e o seguinte em 28/12, publicado depois das
+    21h, quando ja e 29/12 em UTC. Um dia a mais sem dado novo, e acusa."""
+    ate_o_ultimo_minuto = {
+        "b3": {"last_date": "2026-12-23", "dias": 6},
+        "bcb": {"last_date": "2026-02-13", "dias": 6},
+        "markets": {"last_date": "2026-12-24", "dias": 5},
+    }
+    assert build_email.mensagens_atraso(ate_o_ultimo_minuto) == []
+    um_dia_depois = {k: {**v, "dias": v["dias"] + 1} for k, v in ate_o_ultimo_minuto.items()}
+    assert len(build_email.mensagens_atraso(um_dia_depois)) == 3
+
+
 def test_fontes_py_e_a_unica_definicao_de_limites():
     import fontes
 

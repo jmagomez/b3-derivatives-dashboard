@@ -62,6 +62,22 @@ def test_main_gera_analytics_e_marca_status_ok(repo):
     assert ana["base_ind"]["ultimo"]["venc"] == "Z26"
 
 
+def test_feriado_so_da_b3_nenhum_item_passa_do_ultimo_pregao(repo, tmp_path):
+    """A mesma regra que o deploy cobra em dashboard.schema.ts. Sem ela aqui, a
+    CI ficava verde e o site parava em todo feriado da B3 com NY aberta."""
+    so_ate_14 = [x for x in AJUSTES.splitlines(True) if not x.startswith("2026-10-15")]
+    dia_13 = [x.replace("2026-10-14", "2026-10-13") for x in so_ate_14[1:]]
+    csv = tmp_path / "data" / "ajustes" / "2026.csv"
+    csv.write_text("".join([so_ate_14[0], *dia_13, *so_ate_14[1:]]))
+    build_site.main()
+    summary = json.loads((repo / "summary.json").read_text())
+    assert summary["last_date"] == "2026-10-14"
+    mercados = json.loads((repo / "markets.json").read_text())
+    assert mercados["sp500"][-1]["date"] > "2026-10-14"  # o grafico mantem o dia
+    assert "SP500" in {i["code"] for i in summary["items"]}
+    assert all(i["date"] <= summary["last_date"] for i in summary["items"])
+
+
 def test_falha_no_analytics_nao_derruba_o_main_e_remove_json_antigo(repo, monkeypatch):
     (repo / "analytics.json").write_text('{"antigo": true}')
 

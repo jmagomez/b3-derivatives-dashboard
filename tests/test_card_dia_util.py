@@ -62,6 +62,22 @@ def test_card_serie_vazia_devolve_none():
     assert build_site.card("BTC", "Bitcoin", "US$", []) is None
 
 
+def test_card_nao_passa_do_ultimo_pregao_da_b3():
+    """24/12/2026: NY fechou, a B3 nao abriu. Fechamentos reais de markets.csv."""
+    sp500 = [
+        {"date": "2026-12-22", "value": 7318.07},
+        {"date": "2026-12-23", "value": 7378.44},
+        {"date": "2026-12-24", "value": 7430.93},
+    ]
+    it = build_site.card("SP500", "S&P 500", "pontos", sp500, ate="2026-12-23")
+    assert (it["date"], it["value"], it["prev"]) == ("2026-12-23", 7378.44, 7318.07)
+    assert it["variation"] == 0.82
+    # Na volta, o dia pulado pelo card e a base da variacao: nada se perde.
+    volta = [*sp500, {"date": "2026-12-28", "value": 7430.93}]
+    it = build_site.card("SP500", "S&P 500", "pontos", volta, ate="2026-12-28")
+    assert (it["date"], it["prev"], it["variation"]) == ("2026-12-28", 7430.93, 0.0)
+
+
 def test_card_series_so_dia_util_inalterada():
     """Series que ja so tem ponto em dia util (SP500, Nasdaq, Ibovespa, EIA)
     nao podem mudar de comportamento com o filtro novo."""
