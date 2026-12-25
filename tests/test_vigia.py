@@ -15,10 +15,21 @@ AGORA = datetime(2026, 12, 24, 12, 47, tzinfo=UTC)
 B3 = vigia.ALVOS[0]
 
 
-def _rede(site, repo, commit="2026-12-24T00:20:00Z"):
+def _rede(site, repo, commit="2026-12-24T00:20:00Z", antigos=()):
+    """`antigos`: (data do commit, conteudo) antes do ultimo, do mais novo ao mais velho."""
+
     def baixar(url):
         if url.startswith(vigia.API):
-            return json.dumps([{"commit": {"committer": {"date": commit}}}])
+            datas = [commit, *(d for d, _ in antigos)]
+            return json.dumps(
+                [
+                    {"sha": f"c{i}", "commit": {"committer": {"date": d}}}
+                    for i, d in enumerate(datas)
+                ]
+            )
+        for i, (_, texto) in enumerate(antigos, 1):
+            if f"/c{i}/" in url:
+                return texto
         conteudo = site if url.startswith(vigia.SITE) else repo
         if isinstance(conteudo, Exception):
             raise conteudo
@@ -45,6 +56,18 @@ def test_site_atras_do_repositorio_e_o_caso_que_motivou_o_vigia():
 def test_commit_recente_ainda_pode_estar_publicando():
     rede = _rede("velho", _dado("2026-12-23"), commit="2026-12-24T11:00:00Z")
     assert vigia.conferir(B3, AGORA, rede)[0] == "publicando"
+
+
+def test_commit_novo_nao_esconde_deploy_que_vem_falhando():
+    """25/12/2026: deploys das 05h13 e das 10h01 falharam, e o vigia deu verde."""
+    agora = datetime(2026, 12, 25, 10, 6, tzinfo=UTC)
+    antigos = [("2026-12-25T05:13:37Z", "b"), ("2026-12-24T18:29:39Z", "a")]
+    rede = _rede("a", "c", commit="2026-12-25T10:01:04Z", antigos=antigos)
+    estado, texto = vigia.conferir(B3, agora, rede)
+    assert estado == "problema" and "há 4 h" in texto
+    # O site ja tem a versao anterior: so o ultimo commit esta a caminho.
+    rede = _rede("b", "c", commit="2026-12-25T10:01:04Z", antigos=antigos)
+    assert vigia.conferir(B3, agora, rede)[0] == "publicando"
 
 
 def test_site_e_repositorio_parados_juntos():

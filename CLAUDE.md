@@ -30,8 +30,10 @@ pipeline fica verde e o site, velho — foi o que houve por 41 dias (ver armadil
    **leem** — nenhum dos dois conhece código de contrato. Não recriar dicionários nem listas de
    códigos: a regra da unidade já esteve em 3 arquivos e os 3 divergiram.
 5. **Falha isolada.** Erro em `analytics` não derruba a atualização (`analytics_status` no summary).
-6. BTC negocia 7 dias; cards e métricas usam só dia útil (seg–sex, sem feriados). O gráfico da aba
-   Global mantém fim de semana de propósito.
+6. BTC negocia 7 dias; cards e métricas usam só dia útil. O gráfico da aba Global mantém fim de
+   semana de propósito. **Nenhum card passa do último pregão da B3** (`card(ate=...)`, a mesma
+   âncora do `as_of` de `analytics`): em feriado só da B3, o fechamento de NY fica no gráfico.
+   `dashboard.schema.ts` cobra isso no deploy; não afrouxe lá, corrija no Python.
 
 ## Frontend (`web/`) — React + Vite + TypeScript
 
@@ -170,6 +172,14 @@ commitando em `data/` ao mesmo tempo é a forma mais rápida de perder históric
   busca na B3 (Ibovespa) e no FRED (S&P 500 e Nasdaq). A fonte só preenche vazio, e só se bater
   com dois pregões já gravados. O FRED costuma não responder ao runner; aí o vazio fica até o
   Yahoo repor, o que levou de horas a quatro dias em 28/08 e 15/12/2026.
+- **Feriado só da B3 derrubava o deploy.** Em 25/12/2026 dois deploys seguidos falharam em "Valida o
+  contrato de dados": S&P, Nasdaq e bitcoin tinham 24/12, e o último pregão era 23/12. A docstring
+  chamava o caso de "raro e aceito", mas são cerca de oito dias por ano, e só o deploy o testava.
+  Agora `tests/test_build_site_analytics.py` cobra a mesma regra na CI.
+- **Limite de defasagem menor que o feriado gera alarme falso.** A B3 fica até 5 dias sem pregão
+  (carnaval, Natal emendado). A conta está em `scripts/fontes.py`.
+- **O vigia conta o atraso do primeiro commit não publicado**, não do último. Contando do último, o
+  commit do robô a cada poucas horas zerava a carência e escondia deploy que vinha falhando.
 - **`raw.githubusercontent.com` serve conteúdo velho por minutos.** A conferência pós-deploy compara
   contra o carimbo que o próprio job de build emitiu (job output), não contra o raw.
 

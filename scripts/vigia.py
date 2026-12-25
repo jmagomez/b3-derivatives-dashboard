@@ -14,8 +14,8 @@ este script faz, para todos os paineis, de fora -- como a pessoa faria.
 Duas checagens por arquivo:
 
   site x repositorio  conteudo identico. Diferenca so e tolerada enquanto o
-                      ultimo commit do arquivo tem menos de CARENCIA (o deploy
-                      ainda pode estar a caminho).
+                      primeiro commit que o site nao tem esta dentro da CARENCIA
+                      (o deploy ainda pode estar a caminho).
   idade do dado       a data que o proprio dado declara, contra um limite por
                       fonte. Pega o caso em que site e repositorio estao
                       iguais e parados juntos.
@@ -216,9 +216,23 @@ def baixar(url: str) -> str:
     raise AssertionError("inalcancavel")
 
 
-def ultimo_commit(alvo: Alvo, baixar=baixar) -> datetime:
-    r = json.loads(baixar(f"{API}/{alvo.repo}/commits?path={alvo.no_repo}&per_page=1"))
-    return datetime.fromisoformat(r[0]["commit"]["committer"]["date"].replace("Z", "+00:00"))
+def fora_do_ar_desde(alvo: Alvo, no_ar: str, baixar=baixar) -> datetime:
+    """Data do commit mais antigo que o site ainda nao publicou.
+
+    Contar do ULTIMO commit escondia deploy quebrado: em 25/12/2026 dois deploys
+    seguidos falharam e este vigia disse "publicando", porque o robo commita de
+    novo a cada poucas horas e a CARENCIA recomecava do zero.
+    """
+    commits = json.loads(baixar(f"{API}/{alvo.repo}/commits?path={alvo.no_repo}&per_page=10"))
+    desde = commits[0]
+    for c in commits[1:]:
+        try:
+            if baixar(f"{CRU}/{alvo.repo}/{c['sha']}/{alvo.no_repo}") == no_ar:
+                break
+        except OSError:
+            break  # sem a versao antiga, vale o que ja foi provado
+        desde = c
+    return datetime.fromisoformat(desde["commit"]["committer"]["date"].replace("Z", "+00:00"))
 
 
 def idade_do_dado(
@@ -255,12 +269,12 @@ def conferir(alvo: Alvo, agora: datetime, baixar=baixar) -> tuple[str, str]:
         return "problema", f"não consegui ler {alvo.no_repo} no repositório ({e})"
 
     if no_ar != na_main:
-        idade = agora - ultimo_commit(alvo, baixar)
+        idade = agora - fora_do_ar_desde(alvo, no_ar, baixar)
         horas = int(idade.total_seconds() // 3600)
         if idade < CARENCIA:
             return "publicando", "o repositório mudou há pouco; o deploy ainda pode estar a caminho"
         return "problema", (
-            f"o site está atrás do repositório há {horas} h: o deploy não publicou o último commit"
+            f"o site está atrás do repositório há {horas} h: o deploy não está publicando"
         )
 
     if alvo.data is None:
