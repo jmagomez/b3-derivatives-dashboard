@@ -18,7 +18,7 @@ export function QuoteCard({ quote, ancora }: Props) {
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-muted">
           {quote.label}
-          {quote.venc ? <span className="ml-1 opacity-70">({quote.venc})</span> : null}
+          {quote.venc ? <span className="ml-1">({quote.venc})</span> : null}
         </span>
       </div>
 
