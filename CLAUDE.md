@@ -90,7 +90,7 @@ cálculo continuam no pipeline Python, que é a parte auditada.
 | arquivo | o que faz | quando roda | escreve no repo |
 |---|---|---|---|
 | `ci.yml` | `ruff check`, `ruff format --check`, `pytest` | push e pull request | não (`contents: read`) |
-| `ci-painel.yml` | as travas de `web/` do deploy, antes do merge, mais `web/scripts/confere-largura.js`: navegador de 360px em todas as abas | pull request que toque `web/**` | não (`contents: read`) |
+| `ci-painel.yml` | as travas de `web/` do deploy, antes do merge, mais `web/scripts/confere-largura.js`: navegador em 360px e 768px em todas as abas | pull request que toque `web/**` | não (`contents: read`) |
 | `deploy.yml` | typecheck, lint, prettier, testes, build, publicação no Pages e conferência do que ficou no ar | **conclusão** do `daily.yml` ou do `backfill.yml`; push na `main` que toque `web/**` ou ele mesmo; ou manual | não (publica no Pages) |
 | `daily.yml` | `scripts/update.py`, commit de `data/` e `docs/`, e-mail | `0 0 * * *` (21h BRT) e retentativas `0 3,6,9,12 * * *`; ou manual | **sim** |
 | `backfill.yml` | histórico desde 2020 | só `workflow_dispatch` | **sim** |
