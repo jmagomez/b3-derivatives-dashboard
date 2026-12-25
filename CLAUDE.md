@@ -90,6 +90,7 @@ cálculo continuam no pipeline Python, que é a parte auditada.
 | arquivo | o que faz | quando roda | escreve no repo |
 |---|---|---|---|
 | `ci.yml` | `ruff check`, `ruff format --check`, `pytest` | push e pull request | não (`contents: read`) |
+| `ci-painel.yml` | as travas de `web/` do deploy, antes do merge, mais `web/scripts/confere-largura.js`: navegador de 375px em todas as abas | pull request que toque `web/**` | não (`contents: read`) |
 | `deploy.yml` | typecheck, lint, prettier, testes, build, publicação no Pages e conferência do que ficou no ar | **conclusão** do `daily.yml` ou do `backfill.yml`; push na `main` que toque `web/**` ou ele mesmo; ou manual | não (publica no Pages) |
 | `daily.yml` | `scripts/update.py`, commit de `data/` e `docs/`, e-mail | `0 0 * * *` (21h BRT) e retentativas `0 3,6,9,12 * * *`; ou manual | **sim** |
 | `backfill.yml` | histórico desde 2020 | só `workflow_dispatch` | **sim** |
@@ -178,6 +179,9 @@ commitando em `data/` ao mesmo tempo é a forma mais rápida de perder históric
   Agora `tests/test_build_site_analytics.py` cobra a mesma regra na CI.
 - **Limite de defasagem menor que o feriado gera alarme falso.** A B3 fica até 5 dias sem pregão
   (carnaval, Natal emendado). A conta está em `scripts/fontes.py`.
+- **Rodar o `deploy.yml` à mão não regrava dados.** Ele publica o `docs/data/` que já está na `main`.
+  Depois de corrigir `build_site.py`, o deploy segue vermelho até os JSON serem refeitos: espere o
+  `daily.yml` ou rode o `backfill.yml` com a data inicial de poucos dias atrás (não envia e-mail).
 - **O vigia conta o atraso do primeiro commit não publicado**, não do último. Contando do último, o
   commit do robô a cada poucas horas zerava a carência e escondia deploy que vinha falhando.
 - **`raw.githubusercontent.com` serve conteúdo velho por minutos.** A conferência pós-deploy compara
