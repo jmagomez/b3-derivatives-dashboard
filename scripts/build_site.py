@@ -371,10 +371,7 @@ def ultimo_dia_util(serie: list) -> list:
     ultimo dia util antes do sabado, o mesmo dia que B3/SP500/Nasdaq/Ibovespa
     mostram).
 
-    Nao considera feriados de B3/NYSE, so fins de semana -- um feriado no meio
-    da semana ainda pode gerar 1 dia de descompasso, caso raro e aceito (a B3
-    ja e a fonte de verdade para dias uteis nos outros contratos; replicar o
-    calendario de feriados aqui exigiria uma fonte extra so para isso).
+    Feriado da B3 com NY aberta nao e resolvido aqui, e sim por `card(ate=...)`.
     """
     return [p for p in serie if dt.date.fromisoformat(str(p["date"])[:10]).weekday() < 5]
 
@@ -391,14 +388,21 @@ def defasagem_du(data_item, ref) -> int:
     return int(np.busday_count(str(data_item)[:10], str(ref)[:10]))
 
 
-def card(code: str, label: str, unit: str, serie: list):
+def card(code: str, label: str, unit: str, serie: list, ate: str | None = None):
     """Card de resumo a partir de uma serie [{date, value}, ...].
 
     Usa ultimo_dia_util(): sem isso, series que negociam fim de semana (hoje,
     so o bitcoin) fariam o card mostrar sabado/domingo em vez do ultimo
     pregao -- ver docstring de ultimo_dia_util.
+
+    `ate` e o ultimo pregao da B3: o card nao passa dele. Em 24/12/2026 a B3 nao
+    abriu e NY fechou normalmente; o card do S&P saiu com 24/12 ao lado de
+    contratos de 23/12, e o contrato de dados (dashboard.schema.ts) barrou o
+    deploy. Sao cerca de oito dias assim por ano (Consciencia Negra, Corpus
+    Christi, 24 e 31/12...). E a mesma ancora do `as_of` de analytics.py; o
+    fechamento mais novo continua no grafico da aba Global.
     """
-    uteis = ultimo_dia_util(serie)
+    uteis = [p for p in ultimo_dia_util(serie) if not ate or str(p["date"])[:10] <= ate]
     if not uteis:
         return None
     cur = uteis[-1]
@@ -522,6 +526,7 @@ def main():
     with open(os.path.join(OUT, "opcoes.json"), "w") as f:
         json.dump(opc, f)
 
+    ref = summary.get("last_date")
     eia = eia_payload()
     with open(os.path.join(OUT, "eia.json"), "w") as f:
         json.dump(eia, f)
@@ -529,7 +534,7 @@ def main():
         ("brent", "BRENT", "Brent Dated (EIA)"),
         ("wti", "WTI", "WTI Spot (EIA)"),
     ):
-        it = card(code, label, UNITS[code], eia.get(key, []))
+        it = card(code, label, UNITS[code], eia.get(key, []), ate=ref)
         if it:
             summary["items"].append(it)
 
@@ -537,11 +542,10 @@ def main():
     with open(os.path.join(OUT, "markets.json"), "w") as f:
         json.dump(markets, f, ensure_ascii=False)
     for col, (code, label) in MARKETS.items():
-        it = card(code, label, UNITS[code], markets.get(col, []))
+        it = card(code, label, UNITS[code], markets.get(col, []), ate=ref)
         if it:
             summary["items"].append(it)
 
-    ref = summary.get("last_date")
     for it in summary["items"]:
         it["defasagem_du"] = defasagem_du(it["date"], ref)
 

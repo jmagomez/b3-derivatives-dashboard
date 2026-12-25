@@ -37,7 +37,7 @@ Dashboard diário dos principais contratos de derivativos e indicadores do merca
 ## Configuração (uma única vez)
 
 1. **Backfill**: aba *Actions* → *Backfill historico (desde 2020)* → *Run workflow* (datas anteriores à cobertura da B3 são puladas automaticamente; indicadores BCB, EIA e Yahoo voltam até 2020).
-2. **GitHub Pages**: já ativado (branch `main`, pasta `/docs`).
+2. **GitHub Pages**: já ativado (*Settings* → *Pages* → *Source*: GitHub Actions; quem publica é o `deploy.yml`).
 3. **E-mail diário** (Gmail):
    - Crie uma [senha de app do Google](https://myaccount.google.com/apppasswords) (requer verificação em 2 etapas);
    - *Settings* → *Secrets and variables* → *Actions* → *New repository secret*:
@@ -105,7 +105,9 @@ Por fora, o vigia faz todo dia, às 9h47 (`vigia.yml`) e sempre que um deploy te
 O bitcoin negocia 7 dias por semana; B3, BCB, EIA e os índices do Yahoo (S&P 500, Nasdaq, Ibovespa à vista) só em dia útil. Isso cria duas necessidades diferentes:
 
 - **Gráfico da aba Global**: mantém sábado e domingo de propósito — é dado real, e descartá-lo jogaria fora informação (ver `test_btc_tem_fim_de_semana_e_indices_nao` em `tests/test_markets.py`).
-- **Card de resumo**: fica ao lado de indicadores que só têm ponto em dia de pregão, então precisa da mesma referência de data. Sem tratamento, no fim de semana o card pegaria o último ponto da série (sábado ou domingo) — uma data que nenhum outro indicador do dashboard tem, e diferente do que a maioria mostra (o último pregão, sexta-feira). `card()` em `scripts/build_site.py` filtra para o último **dia útil** (`ultimo_dia_util()`) antes de pegar o mais recente, então o card do bitcoin sempre mostra "o último dia útil antes do sábado" quando é fim de semana — a mesma data que B3/S&P 500/Nasdaq/Ibovespa já mostram. Essa checagem é só de fim de semana (segunda a sexta = dia útil), não considera feriados de B3/NYSE — um feriado no meio da semana ainda pode gerar 1 dia de descompasso pontual, caso raro e aceito por ora.
+- **Card de resumo**: fica ao lado de indicadores que só têm ponto em dia de pregão, então precisa da mesma referência de data. Sem tratamento, no fim de semana o card pegaria o último ponto da série (sábado ou domingo) — uma data que nenhum outro indicador do dashboard tem, e diferente do que a maioria mostra (o último pregão, sexta-feira). `card()` em `scripts/build_site.py` filtra para o último **dia útil** (`ultimo_dia_util()`) antes de pegar o mais recente, então o card do bitcoin sempre mostra "o último dia útil antes do sábado" quando é fim de semana — a mesma data que B3/S&P 500/Nasdaq/Ibovespa já mostram.
+
+O mesmo vale para **feriado só da B3** (24 e 31/12, Consciência Negra, Corpus Christi: 23 dias entre 2024 e 2026). Nova York fecha normalmente, mas nenhum card passa do último pregão da B3 (`card(ate=...)`); o fechamento mais novo aparece no gráfico da aba Global e serve de base para a variação do pregão seguinte. Sem essa trava, o deploy de 25/12/2026 foi barrado: o S&P de 24/12 estava num painel cujo pregão era 23/12.
 
 ### Aba "Risco & Retorno"
 
