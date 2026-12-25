@@ -1,6 +1,6 @@
 /* global document */
 /**
- * Abre o painel compilado num navegador de 375px e visita todas as abas.
+ * Abre o painel compilado num navegador de 360px e visita todas as abas.
  *
  * Existe porque nenhum dos outros testes enxerga layout (o jsdom nao desenha):
  * em 12/2026 a aba "Risco & retorno" pedia 947px, o celular encolhia a pagina
@@ -18,7 +18,7 @@ const navegador = await chromium.launch();
 const falhas = [];
 
 try {
-  const pagina = await navegador.newPage({ viewport: { width: 375, height: 812 }, isMobile: true });
+  const pagina = await navegador.newPage({ viewport: { width: 360, height: 812 }, isMobile: true });
   pagina.on('pageerror', (e) => falhas.push(`erro na pagina: ${e.message}`));
   await pagina.goto(servidor.resolvedUrls.local[0]);
   const abas = pagina.getByRole('tab');
@@ -35,7 +35,7 @@ try {
     const largura = await pagina.evaluate(() => document.documentElement.scrollWidth);
     const texto = (await painel.innerText()).trim();
     console.log(`${nome}: ${largura}px`);
-    if (largura > 375) falhas.push(`"${nome}" pede ${largura}px numa tela de 375px`);
+    if (largura > 360) falhas.push(`"${nome}" pede ${largura}px numa tela de 360px`);
     if (!texto) falhas.push(`"${nome}" abriu vazia`);
   }
 } finally {
