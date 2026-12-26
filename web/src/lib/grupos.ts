@@ -35,7 +35,7 @@ export const GRUPOS: readonly Grupo[] = [
   {
     id: 'bolsa',
     titulo: 'Renda variável',
-    nota: 'índices em pontos, retorno de preço (sem dividendos)',
+    nota: 'em pontos; o Ibovespa inclui proventos, S&P 500 e Nasdaq não',
     codigos: ['IND', 'IBOV', 'SP500', 'NASDAQ'],
   },
   {

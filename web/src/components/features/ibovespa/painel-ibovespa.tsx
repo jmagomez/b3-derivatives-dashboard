@@ -68,7 +68,8 @@ function Base() {
           </dl>
           <CardNote className="mt-3">
             Base = futuro − à vista, em {fmtData(u.date)}. Positiva é o normal: o futuro embute o
-            carrego até o vencimento (CDI menos dividendos esperados). Ela converge para zero no
+            carrego até o vencimento, que é o CDI do período. Não se descontam dividendos, porque o
+            Ibovespa é um índice de retorno total e já os reinveste. Ela converge para zero no
             vencimento, então o nível isolado diz menos que o desvio em relação ao carrego teórico —
             e o salto a cada rolagem de vencimento é mudança de contrato, não de mercado.
           </CardNote>
