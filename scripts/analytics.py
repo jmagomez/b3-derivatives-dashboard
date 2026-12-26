@@ -7,7 +7,10 @@ sai None e o dashboard mostra "n/d".
 
 Convencoes (tambem exibidas no dashboard, aba "Risco & Retorno"):
 
-* Retornos sao de PRECO (indices em pontos, nao incluem dividendos).
+* Retornos sao a variacao do indice em pontos. S&P 500 (^GSPC) e Nasdaq (^IXIC)
+  sao indices de PRECO, sem dividendos; o Ibovespa e de RETORNO TOTAL (metodologia
+  da B3) e ja inclui proventos. A comparacao favorece o Ibovespa na medida do
+  dividend yield americano, e o dashboard diz isso ao leitor.
 * Data de referencia unica (`as_of` = ultimo pregao da B3). Cada ativo usa a
   ultima observacao em ou antes de `as_of` e informa a sua propria data -- o
   bitcoin, p.ex., costuma estar 1 dia util atras (ver README).
@@ -110,7 +113,7 @@ def _alvo(as_of, meses=None, ytd=False):
 
 
 def retorno_janela(s: pd.Series, as_of, meses=None, ytd=False):
-    """Retorno de preco (%) entre a base da janela e a ultima obs <= as_of.
+    """Variacao (%) do indice entre a base da janela e a ultima obs <= as_of.
 
     None se a serie nao tem historia suficiente (comeca depois da data-alvo).
     """

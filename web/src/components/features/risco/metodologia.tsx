@@ -19,16 +19,15 @@ export function Metodologia() {
         <div>
           <dt className="font-medium">Retorno</dt>
           <dd className="text-muted">
-            Variação de preço composta na janela, em R$ para ativos locais e em US$ para os de fora.
-            Não há reinvestimento de dividendos: é retorno de preço, não retorno total — para o
-            Ibovespa isso não importa (o índice já é de retorno total), para o S&P 500 e o Nasdaq
-            subestima o retorno do investidor.
+            Variação do índice na janela, na moeda indicada em cada linha. O Ibovespa é um índice de
+            retorno total: já inclui os proventos. S&P 500 e Nasdaq são índices de preço, sem
+            dividendos, o que subestima o retorno do investidor e favorece o Ibovespa na comparação.
           </dd>
         </div>
         <div>
           <dt className="font-medium">Volatilidade</dt>
           <dd className="text-muted">
-            Desvio-padrão dos retornos diários logarítmicos, anualizado por √252. É volatilidade
+            Desvio-padrão dos retornos diários simples, anualizado por √252. É volatilidade
             realizada, olhando para trás — não é implícita e não antecipa nada.
           </dd>
         </div>
@@ -62,7 +61,7 @@ export function Metodologia() {
         <div>
           <dt className="font-medium">Correlação</dt>
           <dd className="text-muted">
-            Pearson sobre retornos diários logarítmicos, nas janelas de 63 e 252 dias úteis, usando
+            Pearson sobre retornos diários simples, nas janelas de 63 e 252 dias úteis, usando
             apenas as datas em que <b>todos</b> os ativos negociaram. Isso descarta os fins de
             semana do bitcoin e os feriados que não coincidem — a correlação com o BTC é, por
             construção, só a dos dias em que a B3 e NY estavam abertas.

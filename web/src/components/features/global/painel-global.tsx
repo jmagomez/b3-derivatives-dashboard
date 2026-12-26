@@ -23,7 +23,12 @@ const SPECS: readonly EspecSerie[] = [
     // do dashboard tem.
     nota: 'negocia 7 dias — o gráfico mantém sábado e domingo, o card de resumo não',
   },
-  { chave: 'ibov', titulo: 'Ibovespa à vista', unidade: 'pontos' },
+  {
+    chave: 'ibov',
+    titulo: 'Ibovespa à vista',
+    unidade: 'pontos',
+    nota: 'fechamento · retorno total: o índice já inclui os proventos',
+  },
 ];
 
 export function PainelGlobal() {
