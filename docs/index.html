@@ -542,7 +542,7 @@ async function main(){
     }
 
     const note=document.createElement('p');note.className='panel-note';
-    note.textContent='Fonte: Yahoo Finance (^GSPC, ^IXIC, BTC-USD). Fechamentos consolidados — a barra da sessão em curso é descartada, então o dado mais recente é sempre o do último dia fechado, nunca um valor intradiário. Bitcoin negocia todos os dias; os índices, só em dias de pregão — por isso as séries têm contagens de pontos diferentes. No gráfico comparado as séries são alinhadas por data, e o eixo vem em escala logarítmica (botão “log” para alternar): nela, inclinações iguais significam variações percentuais iguais. Clique na legenda para esconder uma série — o eixo se reajusta às que sobrarem. Índices em pontos: não é retorno total, não incluem dividendos.';
+    note.textContent='Fonte: Yahoo Finance (^GSPC, ^IXIC, BTC-USD). Fechamentos consolidados — a barra da sessão em curso é descartada, então o dado mais recente é sempre o do último dia fechado, nunca um valor intradiário. Bitcoin negocia todos os dias; os índices, só em dias de pregão — por isso as séries têm contagens de pontos diferentes. No gráfico comparado as séries são alinhadas por data, e o eixo vem em escala logarítmica (botão “log” para alternar): nela, inclinações iguais significam variações percentuais iguais. Clique na legenda para esconder uma série — o eixo se reajusta às que sobrarem. S&P 500 e Nasdaq estão em pontos, sem dividendos; o Ibovespa é, por metodologia da B3, um índice de retorno total e já inclui os proventos. Na comparação longa, isso favorece o Ibovespa.';
     panelEls.global.appendChild(note);
   } else {
     panelEls.global.innerHTML='<div class="empty">Sem dados de índices globais ainda — rode a atualização diária ou o backfill.</div>';
@@ -576,7 +576,7 @@ async function main(){
     const k = [];
     const ib=L('IBOV'), ibu=L('IBOV_USD');
     if(ib) k.push(kpi('Ibovespa — 12 meses (R$)', sg(ib.ret['12M'])+'<span class="unit">%</span>',
-        `US$: ${sg(ibu?.ret['12M'])}% · CDI: ${sg(ana.cdi?.ret['12M'])}%`, `Preço, sem dividendos · ref. ${fmtDate(ib.ref)}`, ib.ret['12M']>=0?'up':'dn'));
+        `US$: ${sg(ibu?.ret['12M'])}% · CDI: ${sg(ana.cdi?.ret['12M'])}%`, `Retorno total (inclui proventos) · ref. ${fmtDate(ib.ref)}`, ib.ret['12M']>=0?'up':'dn'));
     const jr = ana.juro_real;
     if(jr) k.push(kpi('Juro real ex-post — 12 meses', sg(jr.real_12m)+'<span class="unit">%</span>',
         `CDI ${nf2.format(jr.cdi_12m)}% · IPCA ${nf2.format(jr.ipca_12m)}%`, `Janela do último IPCA: ${mes(jr.janela_ini)} a ${mes(jr.janela_fim)}`, jr.real_12m>=0?'up':''));
@@ -609,7 +609,7 @@ async function main(){
     const cdiRet = ana.cdi?.ret;
     const cdiRow = cdiRet ? `<tr class="bench"><td>CDI (acumulado) <span class="sub-ref">R$</span>${defas(ana.cdi.ate,'CDI')}</td>`
       + JAN.map(j=>`<td>${pct(cdiRet[j])}</td>`).join('') + '<td colspan="5" class="nd">benchmark</td></tr>' : '';
-    p.insertAdjacentHTML('beforeend', `<div class="secao">Retorno e risco por ativo e moeda <span class="sub-ref">ref. ${fmtDate(asOf)} · preço, sem dividendos · vol. anualizada (√252)</span></div>
+    p.insertAdjacentHTML('beforeend', `<div class="secao">Retorno e risco por ativo e moeda <span class="sub-ref">ref. ${fmtDate(asOf)} · Ibovespa com proventos; S&P 500 e Nasdaq sem dividendos · vol. anualizada (√252)</span></div>
       <div class="tblwrap"><table class="tbl"><thead><tr><th>Ativo</th>${th}<th>Vol. 3M</th><th>Vol. 12M</th><th>Máx. DD 12M</th><th>DD atual</th><th>Sharpe 12M</th></tr></thead>
       <tbody>${ana.linhas.map(linha).join('')}${cdiRow}</tbody></table></div>`);
 
@@ -629,7 +629,7 @@ async function main(){
       const bg = r => r>=0 ? `rgba(79,142,247,${(0.12+0.78*r).toFixed(2)})` : `rgba(231,76,60,${(0.12+0.78*(-r)).toFixed(2)})`;
       return `<div class="tblwrap"><table class="tbl heat"><thead><tr><th></th>${c.ativos.map(a=>`<th>${nomes[a]||a}</th>`).join('')}</tr></thead><tbody>`
         + c.matriz.map((row,i)=>`<tr><td>${nomes[c.ativos[i]]||c.ativos[i]}</td>${row.map(r=>`<td style="background:${bg(r)}">${nf2.format(r)}</td>`).join('')}</tr>`).join('')
-        + `</tbody></table></div><div class="panel-note">${c.n} pregões comuns a todos os ativos (${fmtDate(c.inicio)} a ${fmtDate(c.fim)}) · retornos diários de preço, cada um na sua moeda de cotação.</div>`;
+        + `</tbody></table></div><div class="panel-note">${c.n} pregões comuns a todos os ativos (${fmtDate(c.inicio)} a ${fmtDate(c.fim)}) · retornos diários, cada um na sua moeda de cotação.</div>`;
     };
     const idCor = 'cor'+Math.random().toString(36).slice(2,7);
     p.insertAdjacentHTML('beforeend', `<div class="secao">Correlação dos retornos diários
@@ -672,7 +672,7 @@ async function main(){
 
     // Metodologia e limites — para quem vai auditar os números
     p.insertAdjacentHTML('beforeend', `<div class="metodo"><b>Metodologia e limites.</b>
-      <b>Retornos</b> são de preço (índices em pontos, sem dividendos). Janela de N meses: base = última cotação em ou antes de (data de referência − N meses); cada ativo usa a sua última cotação até a data de referência (a data própria aparece ao lado quando difere — o bitcoin costuma estar 1 dia útil atrás do último pregão).
+      <b>Retornos</b> são a variação do índice em pontos. O <b>Ibovespa</b> é um índice de retorno total (a B3 reinveste os proventos); <b>S&P 500</b> (^GSPC) e <b>Nasdaq Composite</b> (^IXIC) são índices de preço, sem dividendos. A comparação entre eles favorece o Ibovespa na medida do dividend yield americano. Janela de N meses: base = última cotação em ou antes de (data de referência − N meses); cada ativo usa a sua última cotação até a data de referência (a data própria aparece ao lado quando difere — o bitcoin costuma estar 1 dia útil atrás do último pregão).
       <b>Volatilidade</b>: desvio-padrão amostral dos retornos diários entre cotações consecutivas × √252; o bitcoin entra só com dias úteis, como no card de resumo.
       <b>Moedas</b>: a conversão usa a PTAX venda do BCB (média de janelas ~13h BRT), que não é síncrona com o fechamento de NY (~17h BRT) — conversão aproximada; retorno em R$ de ativo em US$ é sem hedge cambial.
       <b>Sharpe</b> ex-post (média dos excessos diários sobre o CDI ÷ desvio dos excessos, anualizado) só para ativos em R$; para US$ não há taxa livre de risco em US$ nos dados do repositório, por isso n/d.
