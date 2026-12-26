@@ -63,7 +63,7 @@ jobs:
           secure: true
           username: ${{ secrets.MAIL_USERNAME }}
           password: ${{ secrets.MAIL_PASSWORD_B3 }}
-          subject: "Derivativos B3 — resumo diario"
+          subject: "Derivativos B3 — resumo diário"
           to: jmagomez@gmail.com
           from: "Dashboard Derivativos B3 <${{ secrets.MAIL_USERNAME }}>"
           html_body: file://email_body.html
