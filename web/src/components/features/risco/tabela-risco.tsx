@@ -1,4 +1,5 @@
 import type { Janela, LinhaAnalytics } from '@/types/dashboard';
+import { RegiaoRolavel } from '@/components/ui/regiao-rolavel';
 import { numero } from '@/lib/formatters';
 import { cn } from '@/lib/cn';
 
@@ -26,7 +27,7 @@ interface Props {
 
 export function TabelaRisco({ linhas, cdiRet }: Props) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <RegiaoRolavel rotulo="Tabela de risco e retorno por ativo">
       <table className="w-full min-w-[56rem] text-sm">
         <caption className="sr-only">
           Retorno, volatilidade, drawdown e excesso sobre o CDI por ativo, com Sharpe e o numerador
@@ -116,6 +117,6 @@ export function TabelaRisco({ linhas, cdiRet }: Props) {
           </tr>
         </tbody>
       </table>
-    </div>
+    </RegiaoRolavel>
   );
 }
