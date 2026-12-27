@@ -18,7 +18,9 @@ export function TabsList({ className, ...props }: ComponentPropsWithoutRef<typeo
         // da lista e a aba ativa perde a referencia visual de "linha de base".
         // As setas do Radix levam o foco para a aba fora de vista e o browser
         // rola ate ela, entao a navegacao por teclado alcanca todas.
-        'flex gap-1 overflow-x-auto border-b border-border',
+        // overflow-y-hidden: com overflow-x definido, o navegador trata o eixo y
+        // como `auto`, e 1px de sobra virava uma barra de rolagem vertical.
+        'flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border',
         '[scrollbar-width:thin]',
         className,
       )}
@@ -34,14 +36,14 @@ export function TabsTrigger({
   return (
     <RadixTabs.Trigger
       className={cn(
-        'relative -mb-px shrink-0 whitespace-nowrap px-3 py-2 text-sm font-medium text-muted',
+        'relative shrink-0 whitespace-nowrap px-3 py-2 text-sm font-medium text-muted',
         'transition-colors',
         'hover:text-fg',
         // A aba ativa e marcada por COR e por uma barra inferior: cor sozinha
         // nao serve a quem nao distingue matiz (WCAG 1.4.1).
         'data-[state=active]:text-fg',
         'data-[state=active]:after:absolute data-[state=active]:after:inset-x-0',
-        'data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5',
+        'data-[state=active]:after:bottom-0 data-[state=active]:after:h-0.5',
         'data-[state=active]:after:bg-accent data-[state=active]:after:content-[""]',
         className,
       )}

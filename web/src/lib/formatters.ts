@@ -3,15 +3,20 @@
  * unidade e nao calculam indicador -- isso e do pipeline (invariante 7).
  */
 
-const nf2 = new Intl.NumberFormat('pt-BR', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+const porCasas = new Map<number, Intl.NumberFormat>();
 
-/** Numero no padrao pt-BR, com 2 casas. */
-export function numero(valor: number | null | undefined): string {
+/** Numero no padrao pt-BR, com 2 casas salvo indicacao contraria. */
+export function numero(valor: number | null | undefined, casas = 2): string {
   if (valor === null || valor === undefined || Number.isNaN(valor)) return '—';
-  return nf2.format(valor);
+  let nf = porCasas.get(casas);
+  if (!nf) {
+    nf = new Intl.NumberFormat('pt-BR', {
+      minimumFractionDigits: casas,
+      maximumFractionDigits: casas,
+    });
+    porCasas.set(casas, nf);
+  }
+  return nf.format(valor);
 }
 
 /** Data ISO (AAAA-MM-DD) -> DD/MM/AAAA. Nao usa Date: evita fuso. */

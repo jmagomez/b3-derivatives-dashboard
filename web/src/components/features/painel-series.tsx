@@ -7,6 +7,8 @@ export interface EspecSerie {
   titulo: string;
   unidade: string;
   nota?: string | undefined;
+  /** Casas decimais do valor; 0 para contagem. Padrao: 2. */
+  casas?: number | undefined;
 }
 
 interface Props {
@@ -66,6 +68,7 @@ export function PainelSeries({ specs, dados, carregando, erro, rotuloCarregando 
           nota={s.nota}
           unidade={s.unidade}
           serie={dados?.[s.chave] ?? []}
+          casas={s.casas}
         />
       ))}
     </div>

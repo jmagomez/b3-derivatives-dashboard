@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn';
 const JANELAS: readonly Janela[] = ['1M', '3M', '6M', '12M', 'YTD'];
 
 function pct(v: number | null | undefined, casas = 2): string {
-  return v === null || v === undefined ? '—' : `${numero(Number(v.toFixed(casas)))}%`;
+  return v === null || v === undefined ? '—' : `${numero(v, casas)}%`;
 }
 
 /** Cor NUNCA sozinha (WCAG 1.4.1): o sinal ja esta no proprio numero. */

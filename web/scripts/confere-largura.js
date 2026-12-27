@@ -27,6 +27,9 @@ async function percorre(pagina, tela) {
   const abas = pagina.getByRole('tab');
   await abas.first().waitFor();
 
+  const sobra = await pagina.getByRole('tablist').evaluate((e) => e.scrollHeight - e.clientHeight);
+  if (sobra > 0) falhas.push(`a barra de abas rola na vertical (${sobra}px) em ${tela}px`);
+
   for (let i = 0; i < (await abas.count()); i++) {
     const nome = await abas.nth(i).innerText();
     await abas.nth(i).click();

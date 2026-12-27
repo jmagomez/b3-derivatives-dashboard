@@ -45,7 +45,7 @@ export function PainelJuros() {
       {frc && (
         <TimeSeriesChart
           titulo="FRA de Cupom (FRC)"
-          nota="taxa do primeiro vencimento"
+          nota="taxa do vencimento de maior liquidez"
           unidade="% a.a."
           serie={frc.serie}
         />

@@ -45,7 +45,7 @@ export function PainelCommodities() {
           <TimeSeriesChart
             key={code}
             titulo={titulo}
-            nota="primeiro vencimento · ajuste diário"
+            nota="vencimento de maior liquidez · ajuste diário"
             unidade={unidade}
             serie={s.serie}
           />
