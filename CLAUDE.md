@@ -184,6 +184,12 @@ commitando em `data/` ao mesmo tempo é a forma mais rápida de perder históric
   `daily.yml` ou rode o `backfill.yml` com a data inicial de poucos dias atrás (não envia e-mail).
 - **O vigia conta o atraso do primeiro commit não publicado**, não do último. Contando do último, o
   commit do robô a cada poucas horas zerava a carência e escondia deploy que vinha falhando.
+- **Unir duas curvas exige reordenar.** Ate 27/12/2026 o grafico da curva de DI juntava a de hoje
+  com a de um ano atras na ordem de chegada: os contratos ja vencidos (F26 a Z26) iam para depois
+  de F41, e a linha antiga saia em pedacos. `web/src/lib/curva.ts` ordena pela data do vencimento e
+  o eixo e proporcional ao prazo. Nenhum teste via isso: todos contavam linhas, nenhum a ordem.
+- **Eixo de grafico: `web/src/lib/eixo.ts`.** Marcas redondas e, em serie longa, mm/aaaa. A nota do
+  grafico diz "vencimento de maior liquidez" porque e o que a invariante 11 publica.
 - **`raw.githubusercontent.com` serve conteúdo velho por minutos.** A conferência pós-deploy compara
   contra o carimbo que o próprio job de build emitiu (job output), não contra o raw.
 
