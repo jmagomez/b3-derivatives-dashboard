@@ -12,6 +12,14 @@ const ROTULO_JANELA: Record<string, string> = {
   '252': '12 meses (252 dias úteis)',
 };
 
+/** O codigo e chave de payload, nao nome que se mostre. */
+const NOME_ATIVO: Record<string, string> = {
+  IBOV: 'Ibovespa',
+  SP500: 'S&P 500',
+  NASDAQ: 'Nasdaq Composite',
+  BTC: 'Bitcoin',
+};
+
 export function PainelRisco() {
   const { data, isPending, error } = useAnalytics();
 
@@ -121,7 +129,7 @@ export function PainelRisco() {
       {Object.entries(dd).map(([chave, serie]) => (
         <TimeSeriesChart
           key={chave}
-          titulo={`Drawdown — ${chave}`}
+          titulo={`Drawdown — ${NOME_ATIVO[chave] ?? chave}`}
           unidade="%"
           serie={serie}
           nota="sobre o máximo acumulado dos últimos 12 meses, em fechamentos"

@@ -11,28 +11,20 @@ import type { CurvaDI } from '@/types/dashboard';
 import { ChartContainer } from './chart-container';
 import { ChartDataTable } from './chart-data-table';
 import { numero, data as fmtData } from '@/lib/formatters';
+import { escala } from '@/lib/eixo';
+import { comparaveis, marcasDeAno, unirCurvas, type VerticeCurva } from '@/lib/curva';
 
 const EIXO = 'hsl(var(--muted))';
 const GRADE = 'hsl(var(--border))';
 
 export function YieldCurveChart({ curva }: { curva: CurvaDI }) {
-  // Junta as duas curvas pelo vencimento: a de hoje e a de ~1 ano atras.
-  // Vencimentos que so existem numa delas entram com null, e `connectNulls`
-  // fica FALSO de proposito -- ligar os pontos por cima de um buraco
-  // desenharia um trecho de curva que nao foi negociado.
-  const porVenc = new Map<string, { venc: string; hoje: number | null; antes: number | null }>();
-  for (const p of curva.curve) porVenc.set(p.venc, { venc: p.venc, hoje: p.rate, antes: null });
-  for (const p of curva.curve_old) {
-    const atual = porVenc.get(p.venc);
-    if (atual) atual.antes = p.rate;
-    else porVenc.set(p.venc, { venc: p.venc, hoje: null, antes: p.rate });
-  }
-  const dados = [...porVenc.values()];
+  const vertices = unirCurvas(curva);
+  const dados = comparaveis(vertices);
+  const eixoY = escala(dados.flatMap((d) => [d.hoje, d.antes].filter((v) => v !== null)));
   const temAntiga = curva.curve_old.length > 0;
 
   // Conta os vencimentos da curva DE HOJE, nao da uniao com a antiga: quem
-  // ouve a descricao quer saber o tamanho da curva vigente. A uniao (`dados`)
-  // existe so para alinhar as duas linhas no mesmo eixo.
+  // ouve a descricao quer saber o tamanho da curva vigente.
   const descricao =
     `Curva de juros do DI em ${fmtData(curva.ref)}, com ${curva.curve.length} vencimentos, ` +
     `de ${curva.curve[0]?.venc ?? '—'} a ${curva.curve.at(-1)?.venc ?? '—'}. ` +
@@ -45,7 +37,7 @@ export function YieldCurveChart({ curva }: { curva: CurvaDI }) {
       titulo="Curva de juros (DI)"
       nota={
         temAntiga
-          ? `taxa por vencimento · linha tracejada = ${fmtData(curva.ref_old)}`
+          ? `taxa por vencimento · linha tracejada: os mesmos vencimentos em ${fmtData(curva.ref_old)}`
           : 'taxa por vencimento'
       }
       descricao={descricao}
@@ -57,7 +49,7 @@ export function YieldCurveChart({ curva }: { curva: CurvaDI }) {
             { chave: 'hoje', rotulo: `% a.a. (${fmtData(curva.ref)})` },
             { chave: 'antes', rotulo: temAntiga ? `% a.a. (${fmtData(curva.ref_old)})` : '—' },
           ]}
-          linhas={dados.map((d) => ({
+          linhas={vertices.map((d) => ({
             venc: d.venc,
             hoje: d.hoje === null ? null : numero(d.hoje),
             antes: d.antes === null ? null : numero(d.antes),
@@ -69,7 +61,12 @@ export function YieldCurveChart({ curva }: { curva: CurvaDI }) {
         <LineChart data={dados} margin={{ top: 4, right: 8, bottom: 0, left: -12 }}>
           <CartesianGrid stroke={GRADE} strokeDasharray="3 3" vertical={false} />
           <XAxis
-            dataKey="venc"
+            dataKey="t"
+            type="number"
+            scale="time"
+            domain={['dataMin', 'dataMax']}
+            ticks={marcasDeAno(dados)}
+            tickFormatter={(t: number) => String(new Date(t).getUTCFullYear())}
             tick={{ fill: EIXO, fontSize: 11 }}
             tickLine={false}
             axisLine={false}
@@ -79,8 +76,9 @@ export function YieldCurveChart({ curva }: { curva: CurvaDI }) {
             tick={{ fill: EIXO, fontSize: 11 }}
             tickLine={false}
             axisLine={false}
-            domain={['dataMin - 0.3', 'dataMax + 0.3']}
-            tickFormatter={(v: number) => v.toFixed(1)}
+            domain={eixoY.dominio}
+            ticks={eixoY.marcas}
+            tickFormatter={(v: number) => numero(v, eixoY.casas)}
           />
           <Tooltip
             contentStyle={{
@@ -90,10 +88,17 @@ export function YieldCurveChart({ curva }: { curva: CurvaDI }) {
               fontSize: 12,
             }}
             labelStyle={{ color: 'hsl(var(--fg))' }}
+            labelFormatter={(_, pontos) => {
+              const p = pontos[0]?.payload as VerticeCurva | undefined;
+              return p ? `Vencimento ${p.venc}` : '';
+            }}
             // O tipo de `value` no Recharts e ValueType (number|string|array):
             // estreitar aqui, em vez de forcar cast, mantem o typecheck honesto.
             formatter={(v, nome) => [typeof v === 'number' ? `${numero(v)}% a.a.` : '—', nome]}
           />
+          {/* connectNulls: um null aqui e vencimento que a OUTRA curva tem e esta
+              nao, consequencia da uniao, e nao cotacao faltando. Sem ligar, a curva
+              antiga virava pedacos soltos e os vertices isolados sumiam. */}
           {temAntiga && (
             <Line
               type="monotone"
@@ -103,7 +108,7 @@ export function YieldCurveChart({ curva }: { curva: CurvaDI }) {
               strokeDasharray="4 3"
               strokeWidth={1.5}
               dot={false}
-              connectNulls={false}
+              connectNulls
               isAnimationActive={false}
             />
           )}
@@ -114,7 +119,7 @@ export function YieldCurveChart({ curva }: { curva: CurvaDI }) {
             stroke="hsl(var(--accent))"
             strokeWidth={2}
             dot={{ r: 2 }}
-            connectNulls={false}
+            connectNulls
             isAnimationActive={false}
           />
         </LineChart>

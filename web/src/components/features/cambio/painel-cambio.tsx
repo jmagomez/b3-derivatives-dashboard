@@ -7,7 +7,7 @@ const DO_PIPELINE: readonly EspecSerie[] = [
     chave: 'DOL',
     titulo: 'Dólar futuro',
     unidade: 'R$/US$ mil',
-    nota: 'primeiro vencimento · ajuste diário da B3',
+    nota: 'vencimento de maior liquidez · ajuste diário da B3',
   },
 ];
 

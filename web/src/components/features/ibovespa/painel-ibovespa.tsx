@@ -12,7 +12,7 @@ const PRECOS: readonly EspecSerie[] = [
     chave: 'IND',
     titulo: 'Ibovespa futuro',
     unidade: 'pontos',
-    nota: 'primeiro vencimento · ajuste diário da B3',
+    nota: 'vencimento de maior liquidez · ajuste diário da B3',
   },
 ];
 const SPOT: readonly EspecSerie[] = [

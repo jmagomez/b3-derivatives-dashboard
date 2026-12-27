@@ -400,7 +400,7 @@ LINHAS = (
     ("NASDAQ_BRL", "Nasdaq Composite", "R$"),
     ("BTC", "Bitcoin", "US$"),
     ("BTC_BRL", "Bitcoin", "R$"),
-    ("USDBRL", "Dolar (PTAX venda)", "R$/US$"),
+    ("USDBRL", "Dólar (PTAX venda)", "R$/US$"),
 )
 # Ativos cotados em R$ -> Sharpe contra o CDI faz sentido.
 EM_REAIS = {"IBOV", "SP500_BRL", "NASDAQ_BRL", "BTC_BRL", "USDBRL"}

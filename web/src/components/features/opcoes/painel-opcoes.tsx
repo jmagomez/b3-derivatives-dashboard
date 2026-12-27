@@ -45,11 +45,11 @@ function agrega(rows: readonly OpcaoDia[]): Agregado {
     .sort((a, b) => b.volume - a.volume)
     .map((r) => ({
       mercadoria: `${r.mercadoria} — ${NOMES[r.mercadoria] ?? 'não catalogado'}`,
-      contratos: numero(r.contratos_negociados),
-      volume: numero(Math.round(r.volume)),
+      contratos: numero(r.contratos_negociados, 0),
+      volume: numero(r.volume, 0),
       // Participacao e o que responde "isto e liquido?"; o numero absoluto nao.
-      share: volTotal > 0 ? `${numero(Math.round((r.volume / volTotal) * 1000) / 10)}%` : '—',
-      negocios: numero(r.negocios),
+      share: volTotal > 0 ? `${numero((r.volume / volTotal) * 100, 1)}%` : '—',
+      negocios: numero(r.negocios, 0),
     }));
 
   // Ordena os graficos pela liquidez do dia, nao alfabeticamente: quem olha
@@ -63,6 +63,7 @@ function agrega(rows: readonly OpcaoDia[]): Agregado {
     chave: m,
     titulo: `${m} — ${NOMES[m] ?? 'não catalogado'}`,
     unidade: 'contratos/dia',
+    casas: 0,
   }));
 
   return { porMercadoria, specs, ultimaData, linhas };
