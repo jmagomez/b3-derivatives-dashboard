@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Table2 } from 'lucide-react';
+import { RegiaoRolavel } from '@/components/ui/regiao-rolavel';
 
 export interface ColunaTabela {
   chave: string;
@@ -37,7 +38,7 @@ export function ChartDataTable({ titulo, colunas, linhas }: Props) {
       </button>
 
       {aberta && (
-        <div className="mt-2 max-h-72 overflow-auto rounded-lg border border-border">
+        <RegiaoRolavel rotulo={`Tabela: ${titulo}`} className="mt-2 max-h-72">
           <table className="w-full text-xs">
             <caption className="sr-only">{titulo}</caption>
             <thead className="sticky top-0 bg-surface">
@@ -68,7 +69,7 @@ export function ChartDataTable({ titulo, colunas, linhas }: Props) {
               ))}
             </tbody>
           </table>
-        </div>
+        </RegiaoRolavel>
       )}
     </div>
   );

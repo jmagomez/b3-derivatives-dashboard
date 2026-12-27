@@ -41,6 +41,17 @@ describe('acessibilidade dos paineis de tabela', () => {
     await semViolacoes(container);
   });
 
+  it('tabela que rola na horizontal e alcancavel pelo teclado', async () => {
+    render(envolve(<PainelRisco />, analyticsReal));
+    await screen.findByRole('table', { name: /Retorno, volatilidade/ });
+    // O jsdom nao mede largura, entao o axe nao ve a rolagem: cobra-se a causa.
+    for (const t of screen.getAllByRole('table')) {
+      const regiao = t.closest('[role="region"]');
+      expect(regiao).toHaveAttribute('tabindex', '0');
+      expect(regiao).toHaveAccessibleName();
+    }
+  });
+
   it('cada tabela de risco tem caption para leitor de tela', async () => {
     render(envolve(<PainelRisco />, analyticsReal));
     const tabelas = await screen.findAllByRole('table');

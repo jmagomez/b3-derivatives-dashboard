@@ -1,3 +1,4 @@
+import { RegiaoRolavel } from '@/components/ui/regiao-rolavel';
 import { data as fmtData } from '@/lib/formatters';
 
 interface Props {
@@ -26,7 +27,7 @@ export function MatrizCorrelacao({ rotulo, ativos, matriz, n, inicio, fim }: Pro
       <p className="mt-0.5 text-xs text-muted">
         {n} dias úteis em comum · {fmtData(inicio)} a {fmtData(fim)}
       </p>
-      <div className="mt-2 overflow-x-auto rounded-lg border border-border">
+      <RegiaoRolavel rotulo={`Matriz de correlação de ${rotulo}`} className="mt-2">
         <table className="w-full text-xs">
           <caption className="sr-only">
             Matriz de correlação de {rotulo}, {n} observações, de {fmtData(inicio)} a {fmtData(fim)}
@@ -63,7 +64,7 @@ export function MatrizCorrelacao({ rotulo, ativos, matriz, n, inicio, fim }: Pro
             ))}
           </tbody>
         </table>
-      </div>
+      </RegiaoRolavel>
     </div>
   );
 }
