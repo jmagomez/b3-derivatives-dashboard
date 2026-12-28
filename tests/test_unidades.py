@@ -101,6 +101,12 @@ def test_taxa_zero_no_anterior_ainda_calcula():
     assert u.variacao("DI1", 0.25, 0.0) == 25.0
 
 
+def test_queda_menor_que_a_precisao_nao_vira_menos_zero():
+    """S&P de 7378,44 para 7378,20 e -0,003%: o e-mail dizia "-0,00%"."""
+    assert u.formata(u.variacao("SPX", 7378.20, 7378.44), u.PCT) == "+0,00%"
+    assert u.formata(u.variacao("DI1", 13.5099, 13.51), u.BPS) == "+0 bps"
+
+
 # --------------------------------------------------------------------------- #
 # Formatacao
 # --------------------------------------------------------------------------- #
