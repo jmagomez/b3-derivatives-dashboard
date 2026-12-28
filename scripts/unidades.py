@@ -68,14 +68,17 @@ def variacao(code: str, atual, anterior):
 
     Devolve None quando falta ponto de comparacao ou quando o anterior e zero --
     nunca zero, que seria "nao mudou" e nao "nao sei".
+
+    O `+ 0.0` troca o -0.0 que round() devolve numa queda menor que a precisao
+    por 0.0; sem ele o e-mail diria "-0,00%" e o painel "+0,00%".
     """
     if atual is None or anterior is None:
         return None
     if code in COTADOS_EM_TAXA:
-        return round((atual - anterior) * 100.0, 1)
+        return round((atual - anterior) * 100.0, 1) + 0.0
     if not anterior:
         return None
-    return round((atual / anterior - 1) * 100.0, 2)
+    return round((atual / anterior - 1) * 100.0, 2) + 0.0
 
 
 def _pt_br(valor, casas: int, sinal: bool) -> str:
