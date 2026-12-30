@@ -54,8 +54,34 @@ jobs:
           git pull --rebase --autostash
           git push
 
+      # Duas tentativas: o pregao ja foi marcado como publicado no commit acima
+      # e as retentativas do cron nao reenviam, entao um 4.x.x do Gmail (erro
+      # transitorio) custaria o e-mail do dia. A segunda nao tem
+      # continue-on-error: se ela tambem falhar, o job fica vermelho.
+      # O `with` e repetido porque tests/test_remetente_email.py confere o
+      # remetente de cada envio.
       - name: Enviar e-mail
+        id: email
+        continue-on-error: true
         if: env.MAIL_USERNAME != '' && (steps.upd.outputs.novo == 'true' || (github.event_name == 'workflow_dispatch' && steps.upd.outputs.publicar == 'true'))
+        uses: dawidd6/action-send-mail@v25
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD_B3 }}
+          subject: "Derivativos B3 — resumo diário"
+          to: jmagomez@gmail.com
+          from: "Dashboard Derivativos B3 <${{ secrets.MAIL_USERNAME }}>"
+          html_body: file://email_body.html
+
+      - name: Esperar antes da 2a tentativa de e-mail
+        if: steps.email.outcome == 'failure'
+        run: sleep 60
+
+      - name: Enviar e-mail (2a tentativa)
+        if: steps.email.outcome == 'failure'
         uses: dawidd6/action-send-mail@v25
         with:
           server_address: smtp.gmail.com
