@@ -116,8 +116,9 @@ fechamento consolidado do bitcoin, e o run das 21h grava `data/` e adia `docs/` 
 quando a barra ainda não está no Yahoo. O e-mail sai uma vez por pregão
 (`steps.upd.outputs.novo`), não uma vez por execução.
 
-O pregão é marcado como publicado no commit, **antes** do envio. Se o envio falhar, as
-retentativas não reenviam: rode o `daily.yml` à mão (*Run workflow*), que envia o e-mail do
+O pregão é marcado como publicado no commit, **antes** do envio. O envio tem duas tentativas,
+com 60 s entre elas, porque um 4.x.x do Gmail é transitório; se a segunda também falhar, o job
+fica vermelho. Os horários seguintes do cron não reenviam: rode o `daily.yml` à mão (*Run workflow*), que envia o e-mail do
 último pregão publicado mesmo com `novo=false`. Foi assim que o e-mail de 22/12/2026 se perdeu:
 a `action-send-mail` v24 não completa mais o remetente e recusa `from` sem `<endereço>`, o que
 a v6 fazia sozinha. `tests/test_remetente_email.py` barra a volta desse formato.
