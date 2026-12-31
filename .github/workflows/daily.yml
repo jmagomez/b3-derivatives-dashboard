@@ -64,7 +64,7 @@ jobs:
         id: email
         continue-on-error: true
         if: env.MAIL_USERNAME != '' && (steps.upd.outputs.novo == 'true' || (github.event_name == 'workflow_dispatch' && steps.upd.outputs.publicar == 'true'))
-        uses: dawidd6/action-send-mail@v25
+        uses: dawidd6/action-send-mail@23dcd4cda5c371c0d0ce1dc09d65d627bf91018d # v25
         with:
           server_address: smtp.gmail.com
           server_port: 465
@@ -82,7 +82,7 @@ jobs:
 
       - name: Enviar e-mail (2a tentativa)
         if: steps.email.outcome == 'failure'
-        uses: dawidd6/action-send-mail@v25
+        uses: dawidd6/action-send-mail@23dcd4cda5c371c0d0ce1dc09d65d627bf91018d # v25
         with:
           server_address: smtp.gmail.com
           server_port: 465
