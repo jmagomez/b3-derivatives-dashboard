@@ -436,7 +436,7 @@ def _gera_analytics(markets, bcb, payload_series, curva_info, as_of):
             curva_info,
             as_of,
         )
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False, allow_nan=False)
         return {"ok": True, "erro": None}
     except Exception as e:  # noqa: BLE001
@@ -504,10 +504,10 @@ def main():
             "ref_old": old_ref[-1] if old_ref else None,
             "curve_old": curve_old,
         }
-        with open(os.path.join(OUT, "di_curve.json"), "w") as f:
+        with open(os.path.join(OUT, "di_curve.json"), "w", encoding="utf-8") as f:
             json.dump(curva_info, f)
 
-    with open(os.path.join(OUT, "series.json"), "w") as f:
+    with open(os.path.join(OUT, "series.json"), "w", encoding="utf-8") as f:
         json.dump(payload_series, f)
 
     bcb = {}
@@ -517,18 +517,18 @@ def main():
         name = os.path.splitext(os.path.basename(path))[0]
         d = pd.read_csv(path)
         bcb[name] = d.to_dict(orient="records")
-    with open(os.path.join(OUT, "bcb.json"), "w") as f:
+    with open(os.path.join(OUT, "bcb.json"), "w", encoding="utf-8") as f:
         json.dump(bcb, f)
 
     opc = []
     if os.path.exists(OPCOES):
         opc = pd.read_csv(OPCOES).to_dict(orient="records")
-    with open(os.path.join(OUT, "opcoes.json"), "w") as f:
+    with open(os.path.join(OUT, "opcoes.json"), "w", encoding="utf-8") as f:
         json.dump(opc, f)
 
     ref = summary.get("last_date")
     eia = eia_payload()
-    with open(os.path.join(OUT, "eia.json"), "w") as f:
+    with open(os.path.join(OUT, "eia.json"), "w", encoding="utf-8") as f:
         json.dump(eia, f)
     for key, code, label in (
         ("brent", "BRENT", "Brent Dated (EIA)"),
@@ -539,7 +539,7 @@ def main():
             summary["items"].append(it)
 
     markets = markets_payload()
-    with open(os.path.join(OUT, "markets.json"), "w") as f:
+    with open(os.path.join(OUT, "markets.json"), "w", encoding="utf-8") as f:
         json.dump(markets, f, ensure_ascii=False)
     for col, (code, label) in MARKETS.items():
         it = card(code, label, UNITS[code], markets.get(col, []), ate=ref)
@@ -586,7 +586,7 @@ def main():
     )
     summary["generated_at_utc"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
 
-    with open(os.path.join(OUT, "summary.json"), "w") as f:
+    with open(os.path.join(OUT, "summary.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False)
     atraso = ", ".join(f"{k}={v['dias']}d" for k, v in sorted(frescor.items()))
     print(f"[build_site] JSONs gerados em {OUT} | defasagem: {atraso}")
