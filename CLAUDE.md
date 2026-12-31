@@ -101,6 +101,11 @@ O `vigia.yml` mora aqui, e não no `convencoes-claude`, porque o GitHub desliga 
 de repositório público parado há 60 dias, e este recebe commit todo dia. Ficou vermelho?
 O resumo da execução diz qual painel e por quê. Painel novo na conta: acrescente a `ALVOS`.
 
+Ele também cobra o **e-mail diário do Mag 7** (`rotina_do_mag7`): a rotina roda no agente, sem
+workflow que falhe quando ela não roda. Depois das 9h30 de Brasília de um dia útil, a trava
+`history/email_log.json` de lá tem de ter a data do dia. Mudou o horário da rotina? Mude
+`ROTINA_MAG7_ATE`.
+
 **Repositório privado não entra em `ALVOS`**: este arquivo e o log do workflow são públicos.
 Ele roda este mesmo `scripts/vigia.py` dentro de si (`--local vigia.json`), o que dispensa
 token de acesso. Mudar o formato do `vigia.json` ou a opção `--local` quebra o vigia deles.

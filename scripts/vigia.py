@@ -55,6 +55,8 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from datetime import time as hora
+from zoneinfo import ZoneInfo
 
 DONO = "jmagomez"
 SITE = f"https://{DONO}.github.io"
@@ -67,6 +69,12 @@ NOME_DO_VIGIA = "Vigia dos paineis"
 CARENCIA = timedelta(hours=3)
 TENTATIVAS = 3
 ESPERA_S = 20
+
+# A rotina diaria do Mag 7 roda no agente, por volta das 7h30, e manda um e-mail
+# por dia util, inclusive em feriado. Folga de duas horas.
+ROTINA_MAG7 = f"{CRU}/mag7-financial-dashboard/main/history/email_log.json"
+ROTINA_MAG7_ATE = hora(9, 30)
+BRASILIA = ZoneInfo("America/Sao_Paulo")
 
 MESES = (
     "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro"
@@ -353,6 +361,31 @@ def alertas_da_anp(baixar=baixar) -> list[str]:
     return [a["texto"] for a in r.get("alertas", []) if a.get("nivel") == "erro"]
 
 
+def rotina_do_mag7(agora: datetime, baixar=baixar) -> tuple[str, str]:
+    """O e-mail do dia saiu? A trava e gravada pela Action depois do envio.
+
+    De 26/10 a 31/12/2026 a rotina deixou de publicar em 9 de 49 dias uteis, e
+    ninguem soube: sem commit nao ha workflow que falhe, e o limite de dias do
+    preco (9) so pega parada longa.
+    """
+    local = agora.astimezone(BRASILIA)
+    esperado = local.date()
+    if local.time() < ROTINA_MAG7_ATE:
+        esperado -= timedelta(days=1)
+    while esperado.weekday() > 4:
+        esperado -= timedelta(days=1)
+    try:
+        ultimo = _campo("lastSent")(baixar(ROTINA_MAG7))
+    except (OSError, ValueError) as e:
+        return "problema", f"não consegui ler a trava do e-mail ({e})"
+    if ultimo < esperado:
+        return "problema", (
+            f"o e-mail de {esperado:%d/%m/%Y} não saiu (o último foi em {ultimo:%d/%m/%Y}): "
+            "a rotina diária não rodou ou parou no meio. Rode-a de novo no Claude"
+        )
+    return "ok", f"e-mail de {ultimo:%d/%m/%Y} enviado"
+
+
 def relatar(linhas: list[str], problemas: list[str]) -> int:
     for p in problemas:
         print(f"::error title=Painel com problema::{p}")
@@ -396,6 +429,11 @@ def main(args: list[str] | None = None) -> int:
         print(f"[vigia] {estado:<10} {nome}: {texto}")
         if estado == "problema":
             problemas.append(f"{nome}: {texto}")
+    estado, texto = rotina_do_mag7(agora)
+    linhas.append(f"| {estado} | mag7-financial-dashboard, rotina diária | {texto} |")
+    print(f"[vigia] {estado:<10} mag7-financial-dashboard, rotina diária: {texto}")
+    if estado == "problema":
+        problemas.append(f"mag7-financial-dashboard, rotina diária: {texto}")
     for texto in alertas_da_anp():
         linhas.append(f"| problema | anp-ppi-dashboard, alertas | {texto} |")
         problemas.append(f"anp-ppi-dashboard: {texto}")

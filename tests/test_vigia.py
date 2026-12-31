@@ -127,11 +127,38 @@ def test_problema_devolve_codigo_1_e_escreve_o_resumo(tmp_path, monkeypatch):
     resumo = tmp_path / "r.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(resumo))
     monkeypatch.setattr(vigia, "alertas_da_anp", list)
+    monkeypatch.setattr(vigia, "rotina_do_mag7", lambda agora: ("ok", "x"))
     monkeypatch.setattr(vigia, "conferir", lambda alvo, agora: ("problema", "parado"))
     assert vigia.main([]) == 1
     assert "problema(s)" in resumo.read_text(encoding="utf-8")
     monkeypatch.setattr(vigia, "conferir", lambda alvo, agora: ("ok", "x"))
     assert vigia.main([]) == 0
+    monkeypatch.setattr(vigia, "rotina_do_mag7", lambda agora: ("problema", "não saiu"))
+    assert vigia.main([]) == 1
+
+
+@pytest.mark.parametrize(
+    "agora, ultimo, estado",
+    [
+        # Terca 15/12/2026: a rotina nao publicou e ninguem foi avisado.
+        ("2026-12-15T12:47", "2026-12-14", "problema"),
+        ("2026-12-15T12:29", "2026-12-14", "ok"),  # 9h29: ainda no prazo
+        ("2026-12-16T02:30", "2026-12-14", "problema"),  # 23h30 de terca em Brasilia
+        ("2026-12-16T10:29", "2026-12-14", "problema"),  # quarta cedo: a de terca faltou
+        ("2026-12-16T12:47", "2026-12-16", "ok"),
+        ("2026-12-19T20:00", "2026-12-18", "ok"),  # sabado
+        ("2026-12-21T10:00", "2026-12-18", "ok"),  # segunda cedo
+        ("2026-12-21T13:00", "2026-12-18", "problema"),
+    ],
+)
+def test_rotina_do_mag7_que_nao_mandou_o_email(agora, ultimo, estado):
+    agora = datetime.fromisoformat(agora).replace(tzinfo=UTC)
+    r = vigia.rotina_do_mag7(agora, lambda url: json.dumps({"lastSent": ultimo}))
+    assert r[0] == estado
+
+
+def test_rotina_do_mag7_sem_trava_legivel_e_problema():
+    assert vigia.rotina_do_mag7(AGORA, lambda url: "{}")[0] == "problema"
 
 
 def test_boletim_semanal_que_nao_saiu_aparece_na_terca():
