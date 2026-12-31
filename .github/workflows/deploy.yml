@@ -55,6 +55,7 @@ jobs:
       github.event_name != 'workflow_run'
       || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
       # Carimbo do dado que ESTE build empacotou. O job de deploy confere
       # contra o que o site passa a servir.
@@ -123,6 +124,7 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
