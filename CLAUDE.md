@@ -102,9 +102,10 @@ de repositório público parado há 60 dias, e este recebe commit todo dia. Fico
 O resumo da execução diz qual painel e por quê. Painel novo na conta: acrescente a `ALVOS`.
 
 Ele também cobra o **e-mail diário do Mag 7** (`rotina_do_mag7`): a rotina roda no agente, sem
-workflow que falhe quando ela não roda. Depois das 9h30 de Brasília de um dia útil, a trava
-`history/email_log.json` de lá tem de ter a data do dia. Mudou o horário da rotina? Mude
-`ROTINA_MAG7_ATE`.
+workflow que falhe quando ela não roda. Se ela falta, o `rotina-reserva.yml` de lá manda uma edição
+automática até o fim da tarde. Depois das 20h de Brasília de um dia útil, a trava
+`history/email_log.json` tem de ter a data do dia; na prática, quem acusa a falta é a execução da
+manhã seguinte. Mudaram os horários? Mude `ROTINA_MAG7_ATE`.
 
 **Repositório privado não entra em `ALVOS`**: este arquivo e o log do workflow são públicos.
 Ele roda este mesmo `scripts/vigia.py` dentro de si (`--local vigia.json`), o que dispensa

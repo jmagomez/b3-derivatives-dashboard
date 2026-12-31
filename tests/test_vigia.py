@@ -141,14 +141,14 @@ def test_problema_devolve_codigo_1_e_escreve_o_resumo(tmp_path, monkeypatch):
     "agora, ultimo, estado",
     [
         # Terca 15/12/2026: a rotina nao publicou e ninguem foi avisado.
-        ("2026-12-15T12:47", "2026-12-14", "problema"),
-        ("2026-12-15T12:29", "2026-12-14", "ok"),  # 9h29: ainda no prazo
+        ("2026-12-15T22:59", "2026-12-14", "ok"),  # 19h59: a reserva ainda pode sair
+        ("2026-12-15T23:00", "2026-12-14", "problema"),
         ("2026-12-16T02:30", "2026-12-14", "problema"),  # 23h30 de terca em Brasilia
         ("2026-12-16T10:29", "2026-12-14", "problema"),  # quarta cedo: a de terca faltou
         ("2026-12-16T12:47", "2026-12-16", "ok"),
         ("2026-12-19T20:00", "2026-12-18", "ok"),  # sabado
         ("2026-12-21T10:00", "2026-12-18", "ok"),  # segunda cedo
-        ("2026-12-21T13:00", "2026-12-18", "problema"),
+        ("2026-12-22T10:29", "2026-12-18", "problema"),  # terca cedo: a de segunda faltou
     ],
 )
 def test_rotina_do_mag7_que_nao_mandou_o_email(agora, ultimo, estado):
