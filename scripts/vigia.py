@@ -71,9 +71,11 @@ TENTATIVAS = 3
 ESPERA_S = 20
 
 # A rotina diaria do Mag 7 roda no agente, por volta das 7h30, e manda um e-mail
-# por dia util, inclusive em feriado. Folga de duas horas.
+# por dia util, inclusive em feriado. Se ela falta, o rotina-reserva.yml de la manda
+# uma edicao automatica, com horarios das 9h40 as 15h40 que o GitHub costuma atrasar.
+# Antes das 20h, a falta de hoje ainda pode se resolver sozinha.
 ROTINA_MAG7 = f"{CRU}/mag7-financial-dashboard/main/history/email_log.json"
-ROTINA_MAG7_ATE = hora(9, 30)
+ROTINA_MAG7_ATE = hora(20, 0)
 BRASILIA = ZoneInfo("America/Sao_Paulo")
 
 MESES = (
@@ -381,7 +383,8 @@ def rotina_do_mag7(agora: datetime, baixar=baixar) -> tuple[str, str]:
     if ultimo < esperado:
         return "problema", (
             f"o e-mail de {esperado:%d/%m/%Y} não saiu (o último foi em {ultimo:%d/%m/%Y}): "
-            "a rotina diária não rodou ou parou no meio. Rode-a de novo no Claude"
+            "nem a rotina do Claude nem a reserva do GitHub publicaram. "
+            "Veja a execução de 'Rotina de reserva' no repositório do Mag 7"
         )
     return "ok", f"e-mail de {ultimo:%d/%m/%Y} enviado"
 
