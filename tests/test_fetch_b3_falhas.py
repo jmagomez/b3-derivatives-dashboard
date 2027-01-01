@@ -99,3 +99,14 @@ def test_arquivo_indisponivel_nao_consome_retentativas():
     with pytest.raises(fetch_b3.ArquivoIndisponivel):
         fetch_b3.fetch_day(DIA, session=sess, retries=3)
     assert sess.chamadas == 1
+
+
+def test_csv_ilegivel_e_avisado_e_nao_some(tmp_path, monkeypatch, capsys):
+    """Antes um `pass` engolia o erro, e o historico do ano parecia nao existir."""
+    (tmp_path / "2025.csv").write_text("date,codigo\n2025-12-30,DI1\n2025-12-30,DOL\n")
+    (tmp_path / "2026.csv").write_text("arquivo truncado")
+    monkeypatch.setattr(fetch_b3, "DATA_DIR", str(tmp_path))
+    assert fetch_b3.existing_dates() == {"2025-12-30"}
+    saida = capsys.readouterr().out
+    assert "::warning::data/ajustes/2026.csv" in saida
+    assert "2025.csv" not in saida
