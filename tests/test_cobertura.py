@@ -171,6 +171,8 @@ def test_fetch_day_nao_grava_arquivo_parcial():
     )
 
     class R:
+        status_code = 200
+
         def __init__(self, content=b"", payload=None, ctype="application/json"):
             self.content, self._p = content, payload
             self.headers = {"Content-Type": ctype}
