@@ -79,6 +79,10 @@ def _pede_token(sess, date: dt.date) -> str:
         headers=HEADERS,
         timeout=60,
     )
+    # Dia sem pregao volta 400 (24, 25 e 31/12/2026 e 01/01/2027). Repetir o pedido
+    # nao muda a resposta, e a data continua na fila enquanto estiver na janela.
+    if r.status_code == 400:
+        raise ArquivoIndisponivel(f"B3 respondeu 400 para {date}")
     r.raise_for_status()
     ctype = r.headers.get("Content-Type", "")
     if "json" not in ctype.lower():
