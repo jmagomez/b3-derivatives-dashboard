@@ -60,7 +60,7 @@ def para_serie(pontos) -> pd.Series:
 
 def dias_uteis(s: pd.Series) -> pd.Series:
     """Mantem so segunda a sexta (nao considera feriados)."""
-    return s[s.index.dayofweek < 5]
+    return s[s.index.day_of_week < 5]
 
 
 def ate(s: pd.Series, data) -> pd.Series:
@@ -257,7 +257,9 @@ def correlacao(series: dict, as_of, n: int):
     feriado de qualquer mercado remove a data de todos (o retorno vira o de 2
     dias para todos, mantendo a comparabilidade).
     """
-    painel = pd.concat({k: dias_uteis(ate(v, as_of)) for k, v in series.items()}, axis=1).dropna()
+    painel = pd.concat(
+        {k: dias_uteis(ate(v, as_of)) for k, v in series.items()}, axis=1, sort=True
+    ).dropna()
     r = painel.pct_change().dropna().iloc[-n:]
     if len(r) < n:
         return None
