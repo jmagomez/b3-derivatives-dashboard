@@ -224,8 +224,10 @@ def _datas_gravadas() -> pd.DataFrame:
                     frames.append(
                         pd.read_csv(os.path.join(DATA_DIR, f), usecols=["date", "codigo"])
                     )
-                except Exception:  # noqa: BLE001
-                    pass
+                except (OSError, ValueError) as e:  # ValueError: CSV vazio, torto ou sem a coluna
+                    # Sem estas datas a rotina rebusca os dias como se faltassem, e so
+                    # quebra ao gravar o ano. Aqui fica o nome do arquivo que causou isso.
+                    print(f"::warning::data/ajustes/{f} nao foi lido ({type(e).__name__}: {e})")
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
