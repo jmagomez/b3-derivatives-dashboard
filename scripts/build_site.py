@@ -136,8 +136,8 @@ def _ponto(r, col: str, venc_anterior: str | None) -> dict:
 #
 # Qual vencimento o painel exibe, entre a dezena que cada contrato tem em
 # aberto. A regra antiga era "o primeiro", e nas agricolas isso exibia contrato
-# em fim de vida: em 17/12/2026 o milho aparecia em F27, com 4.011 contratos em
-# aberto, enquanto a liquidez estava em H27, com 10.601; boi gordo e cafe
+# em fim de vida: em 17/12/2026 o milho aparecia em F27, com 4.011 contratos
+# negociados, enquanto a liquidez estava em H27, com 10.601; boi gordo e cafe
 # apareciam em Z26, que vencia naquele mes. Ajuste de contrato que nao negociou
 # repete o do dia anterior -- dai "Boi Gordo +0,00%" com a data do ultimo
 # pregao: a data certa, o preco um eco.
@@ -149,8 +149,9 @@ def _ponto(r, col: str, venc_anterior: str | None) -> dict:
 #      a liquidez evapora e o preco passa a refletir logistica de entrega
 #      fisica, nao o mercado. Deterministico: nao depende de haver dado de
 #      liquidez.
-#   2. ENTRE OS QUE SOBRAM, O DE MAIOR POSICAO EM ABERTO MEDIA das ultimas
-#      JANELA_LIQUIDEZ sessoes -- nao a do dia. A posicao em aberto de um unico
+#   2. ENTRE OS QUE SOBRAM, O MAIS NEGOCIADO NA MEDIA das ultimas
+#      JANELA_LIQUIDEZ sessoes -- nao o do dia. `contratos` e FinInstrmQty, a
+#      quantidade NEGOCIADA; o arquivo nao traz posicao em aberto. Um unico
 #      pregao oscila demais em contrato fino: medir o dia faria o painel trocar
 #      de contrato 32 vezes por ano na soja, e cada troca e um degrau no
 #      grafico. Com a media de 10 pregoes sao 7.
@@ -161,7 +162,7 @@ def _ponto(r, col: str, venc_anterior: str | None) -> dict:
 # pregoes com margem de 20% poe milho e cafe em H27 -- onde a liquidez de fato
 # esta -- e mantem entre 5 e 18 rolagens por ano em cada contrato, a ordem de
 # grandeza do proprio ciclo de vencimentos.
-JANELA_LIQUIDEZ = 10  # pregoes na media da posicao em aberto
+JANELA_LIQUIDEZ = 10  # pregoes na media de contratos negociados
 MARGEM_ROLAGEM = 0.20  # o candidato precisa superar o atual por 20%
 
 
@@ -189,9 +190,9 @@ def serie_referencia(df: pd.DataFrame, code: str) -> list:
     # qualquer vencimento que tenha, e o desempate por `mat` devolve o mais
     # proximo -- que e a regra antiga, aplicada so onde nao ha base para
     # escolher melhor.
-    sub["_oi"] = pd.to_numeric(sub.get("contratos"), errors="coerce").fillna(0.0)
+    sub["_neg"] = pd.to_numeric(sub.get("contratos"), errors="coerce").fillna(0.0)
     sub = sub.sort_values(["vencimento", "date"])
-    sub["_oim"] = sub.groupby("vencimento")["_oi"].transform(
+    sub["_negm"] = sub.groupby("vencimento")["_neg"].transform(
         lambda s: s.rolling(JANELA_LIQUIDEZ, min_periods=1).mean()
     )
     vivos = sub["mat"] >= sub["date_d"].map(lambda d: dt.date(d.year, d.month, 1))
@@ -205,13 +206,13 @@ def serie_referencia(df: pd.DataFrame, code: str) -> list:
         g = dia[fora_do_mes.loc[dia.index]]
         if g.empty:
             g = dia
-        g = g.sort_values(["_oim", "mat"], ascending=[False, True])
+        g = g.sort_values(["_negm", "mat"], ascending=[False, True])
         topo = g.iloc[0]
         em_tela = g[g["vencimento"] == atual]
         if atual is None or em_tela.empty:
             # Primeiro ponto, ou o contrato em tela saiu da lista (venceu).
             escolhida = topo
-        elif topo["_oim"] > em_tela.iloc[0]["_oim"] * (1 + MARGEM_ROLAGEM):
+        elif topo["_negm"] > em_tela.iloc[0]["_negm"] * (1 + MARGEM_ROLAGEM):
             escolhida = topo
         else:
             escolhida = em_tela.iloc[0]
@@ -231,6 +232,11 @@ def variacao_no_mesmo_venc(df: pd.DataFrame, code: str, atual: dict, anterior: d
     Devolve (None, None) quando o vencimento de hoje nao tem preco no pregao
     anterior -- contrato que acabou de ser listado. None e "sem comparacao",
     nunca zero.
+
+    O DI sai em taxa, mas `ajuste_atual` dele e PU: em 30/12/2026, na rolagem de
+    Z27 para F28, a taxa de 13,357% foi subtraida de um PU de 88.080,58 e o
+    painel e o e-mail publicaram -8.806.722,3 bps. Aqui ele passa por
+    `row_rate`, a mesma conta que monta a serie.
     """
     if atual["venc"] == anterior["venc"]:
         return anterior["value"], variacao(code, atual["value"], anterior["value"])
@@ -240,6 +246,10 @@ def variacao_no_mesmo_venc(df: pd.DataFrame, code: str, atual: dict, anterior: d
         & (df["date"] == anterior["date"])
         & (df["vencimento"] == atual["venc"])
     ]
+    if code == "DI1":
+        ref = dt.date.fromisoformat(anterior["date"])
+        base = None if linha.empty else row_rate(linha.iloc[0], ref)
+        return base, variacao(code, atual["value"], base)
     linha = linha.dropna(subset=[col])
     if linha.empty:
         return None, None
@@ -300,6 +310,8 @@ def di_front_rate_series(df: pd.DataFrame) -> list:
                 ponto["contratos"] = int(r["contratos"])
             if pd.notna(r.get("volume")):
                 ponto["volume"] = round(float(r["volume"]), 2)
+            if out and out[-1]["venc"] != ponto["venc"]:
+                ponto["rolagem"] = True
             out.append(ponto)
     return sorted(out, key=lambda x: x["date"])
 
@@ -447,125 +459,98 @@ def _gera_analytics(markets, bcb, payload_series, curva_info, as_of):
         return {"ok": False, "erro": f"{type(e).__name__}: {e}"}
 
 
-def main():
-    os.makedirs(OUT, exist_ok=True)
-    df = load_ajustes()
-    payload_series = {}
-    curva_info = None
-    summary = {"generated_at": dt.datetime.now().isoformat(timespec="seconds"), "items": []}
+def _grava(nome: str, payload, **kw) -> None:
+    with open(os.path.join(OUT, nome), "w", encoding="utf-8") as f:
+        json.dump(payload, f, **kw)
 
-    if len(df):
-        last_date = df["date"].max()
-        summary["last_date"] = last_date
-        for code, label in TRACKED.items():
-            if code == "DI1":
-                serie = di_front_rate_series(df)
-            else:
-                serie = serie_referencia(df, code)
-            unit = UNITS.get(code, "")
-            payload_series[code] = {"label": label, "unit": unit, "serie": serie}
-            if len(serie) >= 2:
-                cur, prev = serie[-1], serie[-2]
-                # A comparacao e sempre dentro do mesmo vencimento: no dia da
-                # rolagem, `prev` e outro contrato, e a diferenca entre os dois
-                # nao e retorno de ninguem.
-                base, var = variacao_no_mesmo_venc(df, code, cur, prev)
-                item = {
-                    "code": code,
-                    "label": label,
-                    "unit": unit,
-                    "date": cur["date"],
-                    "value": cur["value"],
-                    "prev": base,
-                    "variation": var,
-                    "var_unit": unidade_variacao(code),
-                    "venc": cur.get("venc"),
-                }
-                if cur.get("rolagem"):
-                    item["rolagem"] = True
-                # Ajuste repetido e contrato que nao negociou: o preco e eco do
-                # pregao anterior, ainda que a data de referencia seja a de
-                # hoje. Quem le precisa saber a diferenca.
-                if base is not None and cur["value"] == base:
-                    item["sem_negocio"] = True
-                summary["items"].append(item)
-        curve = di_curve(df, last_date)
-        # curva de ~1 ano atras para comparacao
-        dates = sorted(df["date"].unique())
-        old_ref = [
-            d
-            for d in dates
-            if d <= (dt.date.fromisoformat(last_date) - dt.timedelta(days=365)).isoformat()
-        ]
-        curve_old = di_curve(df, old_ref[-1]) if old_ref else []
-        curva_info = {
-            "ref": last_date,
-            "curve": curve,
-            "ref_old": old_ref[-1] if old_ref else None,
-            "curve_old": curve_old,
-        }
-        with open(os.path.join(OUT, "di_curve.json"), "w", encoding="utf-8") as f:
-            json.dump(curva_info, f)
 
-    with open(os.path.join(OUT, "series.json"), "w", encoding="utf-8") as f:
-        json.dump(payload_series, f)
+# Um dia de 10 p.p. na taxa nao existe; passar disso e comparar coisas diferentes.
+LIMITE_BPS = 1000
 
-    bcb = {}
+
+def _item_b3(df: pd.DataFrame, code: str, label: str, serie: list) -> dict:
+    """Card de um contrato da B3, comparado com o MESMO vencimento na vespera."""
+    cur, prev = serie[-1], serie[-2]
+    # No dia da rolagem, `prev` e outro contrato, e a diferenca entre os dois
+    # nao e retorno de ninguem.
+    base, var = variacao_no_mesmo_venc(df, code, cur, prev)
+    if var is not None and unidade_variacao(code) == "bps" and abs(var) > LIMITE_BPS:
+        print(f"::warning::{code}: variacao de {var} bps descartada ({base} -> {cur['value']})")
+        base = var = None
+    item = {
+        "code": code,
+        "label": label,
+        "unit": UNITS.get(code, ""),
+        "date": cur["date"],
+        "value": cur["value"],
+        "prev": base,
+        "variation": var,
+        "var_unit": unidade_variacao(code),
+        "venc": cur.get("venc"),
+    }
+    if cur.get("rolagem"):
+        item["rolagem"] = True
+    # Ajuste repetido SEM volume e contrato que nao negociou: o preco e eco do
+    # pregao anterior, ainda que a data de referencia seja a de hoje. So a
+    # repeticao nao basta: o FRC e cotado de 0,01 em 0,01 e fechou igual em 41
+    # pregoes com negocio, alguns de bilhoes de reais.
+    if base is not None and cur["value"] == base and not cur.get("volume"):
+        item["sem_negocio"] = True
+    return item
+
+
+def _contratos_b3(df: pd.DataFrame) -> tuple[dict, list]:
+    """(series por contrato, cards do resumo)."""
+    series, itens = {}, []
+    for code, label in TRACKED.items():
+        serie = di_front_rate_series(df) if code == "DI1" else serie_referencia(df, code)
+        series[code] = {"label": label, "unit": UNITS.get(code, ""), "serie": serie}
+        if len(serie) >= 2:
+            itens.append(_item_b3(df, code, label, serie))
+    return series, itens
+
+
+def _curva_com_ano_anterior(df: pd.DataFrame, ref: str) -> dict:
+    """Curva DI de `ref` e a de ~1 ano antes, para comparacao."""
+    corte = (dt.date.fromisoformat(ref) - dt.timedelta(days=365)).isoformat()
+    antigas = [d for d in sorted(df["date"].unique()) if d <= corte]
+    return {
+        "ref": ref,
+        "curve": di_curve(df, ref),
+        "ref_old": antigas[-1] if antigas else None,
+        "curve_old": di_curve(df, antigas[-1]) if antigas else [],
+    }
+
+
+def _le_bcb() -> dict:
     # sorted(): sem isso a ordem das chaves variava com o filesystem e o
     # bcb.json aparecia como modificado em toda execucao.
-    for path in sorted(glob.glob(os.path.join(BCB_DIR, "*.csv"))):
-        name = os.path.splitext(os.path.basename(path))[0]
-        d = pd.read_csv(path)
-        bcb[name] = d.to_dict(orient="records")
-    with open(os.path.join(OUT, "bcb.json"), "w", encoding="utf-8") as f:
-        json.dump(bcb, f)
+    return {
+        os.path.splitext(os.path.basename(path))[0]: pd.read_csv(path).to_dict(orient="records")
+        for path in sorted(glob.glob(os.path.join(BCB_DIR, "*.csv")))
+    }
 
-    opc = []
-    if os.path.exists(OPCOES):
-        opc = pd.read_csv(OPCOES).to_dict(orient="records")
-    with open(os.path.join(OUT, "opcoes.json"), "w", encoding="utf-8") as f:
-        json.dump(opc, f)
 
-    ref = summary.get("last_date")
-    eia = eia_payload()
-    with open(os.path.join(OUT, "eia.json"), "w", encoding="utf-8") as f:
-        json.dump(eia, f)
-    for key, code, label in (
-        ("brent", "BRENT", "Brent Dated (EIA)"),
-        ("wti", "WTI", "WTI Spot (EIA)"),
-    ):
-        it = card(code, label, UNITS[code], eia.get(key, []), ate=ref)
-        if it:
-            summary["items"].append(it)
+def _frescor(ref: str | None, eia: dict, markets: dict, bcb: dict) -> dict:
+    """Defasagem do dado mais recente de cada fonte.
 
-    markets = markets_payload()
-    with open(os.path.join(OUT, "markets.json"), "w", encoding="utf-8") as f:
-        json.dump(markets, f, ensure_ascii=False)
-    for col, (code, label) in MARKETS.items():
-        it = card(code, label, UNITS[code], markets.get(col, []), ate=ref)
-        if it:
-            summary["items"].append(it)
+    Sem isso uma quebra na coleta passa batida: o dashboard e o e-mail seguem
+    exibindo o ultimo numero bom como se fosse o fechamento de hoje.
 
-    for it in summary["items"]:
-        it["defasagem_du"] = defasagem_du(it["date"], ref)
-
-    # Defasagem do dado mais recente de cada fonte. Sem isso uma quebra na coleta
-    # passa batida: o dashboard e o e-mail seguem exibindo o ultimo numero bom
-    # como se fosse o fechamento de hoje.
-    hoje = dt.date.today()
-    frescor = {}
-    # "markets" usa o SP500 como representante dos indices (S&P/Nasdaq/Ibovespa),
-    # que so tem ponto em dia de pregao -- por isso nunca acusa atraso do
-    # bitcoin, que e rastreado a parte (proxima linha) por negociar fim de
-    # semana e poder ficar defasado mesmo com o SP500 em dia.
+    "markets" usa o SP500 como representante dos indices (S&P/Nasdaq/Ibovespa),
+    que so tem ponto em dia de pregao -- por isso nunca acusa atraso do bitcoin,
+    rastreado a parte por negociar fim de semana.
+    """
     btc_util = ultimo_dia_util(markets.get("btc", []))
     fontes = [
-        ("b3", summary.get("last_date")),
+        ("b3", ref),
         ("eia", eia["brent"][-1]["date"] if eia.get("brent") else None),
         ("markets", markets["sp500"][-1]["date"] if markets.get("sp500") else None),
         ("btc", btc_util[-1]["date"] if btc_util else None),
         ("bcb", max((r["date"] for r in bcb.get("selic", [])), default=None)),
     ]
+    hoje = dt.date.today()
+    frescor = {}
     for nome, ultima in fontes:
         if ultima:
             rotulo, limite = FONTES.get(nome, (nome, LIMITE_PADRAO))
@@ -575,20 +560,54 @@ def main():
                 "nome": rotulo,
                 "limite": limite,
             }
-    summary["frescor"] = frescor
+    return frescor
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    df = load_ajustes()
+    payload_series, curva_info, ref = {}, None, None
+    summary = {"generated_at": dt.datetime.now().isoformat(timespec="seconds"), "items": []}
+
+    if len(df):
+        ref = summary["last_date"] = df["date"].max()
+        payload_series, summary["items"] = _contratos_b3(df)
+        curva_info = _curva_com_ano_anterior(df, ref)
+        _grava("di_curve.json", curva_info)
+    _grava("series.json", payload_series)
+
+    bcb = _le_bcb()
+    _grava("bcb.json", bcb)
+    _grava(
+        "opcoes.json",
+        pd.read_csv(OPCOES).to_dict(orient="records") if os.path.exists(OPCOES) else [],
+    )
+    eia = eia_payload()
+    _grava("eia.json", eia)
+    markets = markets_payload()
+    _grava("markets.json", markets, ensure_ascii=False)
+
+    vista = [
+        ("BRENT", "Brent Dated (EIA)", eia.get("brent", [])),
+        ("WTI", "WTI Spot (EIA)", eia.get("wti", [])),
+        *((code, label, markets.get(col, [])) for col, (code, label) in MARKETS.items()),
+    ]
+    for code, label, serie in vista:
+        it = card(code, label, UNITS[code], serie, ate=ref)
+        if it:
+            summary["items"].append(it)
+    for it in summary["items"]:
+        it["defasagem_du"] = defasagem_du(it["date"], ref)
+    summary["frescor"] = _frescor(ref, eia, markets, bcb)
 
     # Analise de risco/retorno (aba "Risco & Retorno"). Falha aqui NAO pode
     # derrubar a atualizacao diaria: registra o erro no summary (o dashboard
     # avisa) e REMOVE o analytics.json anterior em vez de deixar numero velho
     # aparecendo como atual -- ver `analytics_status` no summary.json.
-    summary["analytics_status"] = _gera_analytics(
-        markets, bcb, payload_series, curva_info, summary.get("last_date")
-    )
+    summary["analytics_status"] = _gera_analytics(markets, bcb, payload_series, curva_info, ref)
     summary["generated_at_utc"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
-
-    with open(os.path.join(OUT, "summary.json"), "w", encoding="utf-8") as f:
-        json.dump(summary, f, ensure_ascii=False)
-    atraso = ", ".join(f"{k}={v['dias']}d" for k, v in sorted(frescor.items()))
+    _grava("summary.json", summary, ensure_ascii=False)
+    atraso = ", ".join(f"{k}={v['dias']}d" for k, v in sorted(summary["frescor"].items()))
     print(f"[build_site] JSONs gerados em {OUT} | defasagem: {atraso}")
 
 

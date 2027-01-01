@@ -5,8 +5,8 @@ contrato em fim de vida nas agricolas, e a variacao d/d atravessava a rolagem,
 publicando a troca de contrato como se fosse retorno. Os dois defeitos sao
 silenciosos: produzem numero plausivel, com a data certa.
 
-Cada teste trava uma das tres partes da regra (fora o mes corrente, maior
-posicao em aberto media da janela, margem) ou a comparacao dentro do mesmo
+Cada teste trava uma das tres partes da regra (fora o mes corrente, mais
+negociado na media da janela, margem) ou a comparacao dentro do mesmo
 vencimento.
 """
 
@@ -75,10 +75,10 @@ class TestVencimentoDoMes:
 
 
 # --------------------------------------------------------------------------- #
-# 2. maior posicao em aberto
+# 2. o mais negociado
 # --------------------------------------------------------------------------- #
 class TestLiquidez:
-    def test_escolhe_onde_esta_a_posicao_em_aberto(self):
+    def test_escolhe_onde_esta_o_giro(self):
         """O caso do milho: a liquidez pula o vencimento seguinte e vai para o
         da safra (H27), duas vezes e meia maior que o F27 exibido antes."""
         df = frame(
@@ -125,7 +125,7 @@ class TestLiquidez:
 # --------------------------------------------------------------------------- #
 class TestFreios:
     def _dias(self, pares, codigo="SJC"):
-        """Um pregao por dia, com dois vencimentos e a posicao em aberto dada."""
+        """Um pregao por dia, com dois vencimentos e os contratos negociados dados."""
         linhas = []
         for i, (oi_f, oi_k) in enumerate(pares, start=1):
             d = f"2026-12-{i:02d}"
@@ -154,7 +154,7 @@ class TestFreios:
         """E a razao de a liquidez entrar pela MEDIA, e nao pelo dia.
 
         Limite honesto: a media AMORTECE o pico, nao imuniza contra ele. Um
-        unico pregao com posicao em aberto varias vezes maior ainda e capaz de
+        unico pregao com giro varias vezes maior ainda e capaz de
         virar a media da janela -- o que a janela compra e que oscilacao
         ordinaria de contrato fino nao vire rolagem.
         """
@@ -218,6 +218,52 @@ class TestVariacao:
         atual = {"date": "2026-12-17", "venc": "G27", "value": 168156.0}
         anterior = {"date": "2026-12-16", "venc": "Z26", "value": 163401.0}
         assert build_site.variacao_no_mesmo_venc(df, "IND", atual, anterior) == (None, None)
+
+    def test_rolagem_do_di_compara_taxa_com_taxa(self):
+        """30/12/2026: a taxa do F28 foi subtraida do PU dele na vespera, e o
+        painel publicou -8.806.722,3 bps."""
+        ontem = linha("2026-12-29", "F28", 88080.58, 490000, codigo="DI1")
+        ontem["taxa"] = 13.45
+        atual = {"date": "2026-12-30", "venc": "F28", "value": 13.357}
+        anterior = {"date": "2026-12-29", "venc": "Z27", "value": 13.455}
+        base, var = build_site.variacao_no_mesmo_venc(frame(ontem), "DI1", atual, anterior)
+        assert base == 13.45
+        assert var == -9.3
+
+    def test_rolagem_do_di_sem_o_vencimento_na_vespera(self):
+        df = frame(linha("2026-12-29", "Z27", 88900.0, 10, codigo="DI1"))
+        atual = {"date": "2026-12-30", "venc": "F28", "value": 13.357}
+        anterior = {"date": "2026-12-29", "venc": "Z27", "value": 13.455}
+        assert build_site.variacao_no_mesmo_venc(df, "DI1", atual, anterior) == (None, None)
+
+    def test_variacao_impossivel_de_taxa_nao_e_publicada(self, capsys):
+        serie = [
+            {"date": "2026-12-29", "venc": "J27", "value": 88080.58},
+            {"date": "2026-12-30", "venc": "J27", "value": 5.56},
+        ]
+        item = build_site._item_b3(None, "FRC", "FRA de Cupom (FRC)", serie)
+        assert item["prev"] is None and item["variation"] is None
+        assert "::warning::FRC" in capsys.readouterr().out
+
+    def test_ajuste_repetido_so_e_sem_negocio_sem_volume(self):
+        """O FRC repete a taxa em dias de bilhoes negociados: passo de 0,01."""
+        ontem = {"date": "2026-11-10", "venc": "J27", "value": 5.88}
+        hoje = {"date": "2026-11-11", "venc": "J27", "value": 5.88}
+        com = build_site._item_b3(None, "FRC", "FRC", [ontem, {**hoje, "volume": 4.6e9}])
+        sem = build_site._item_b3(None, "FRC", "FRC", [ontem, hoje])
+        assert "sem_negocio" not in com
+        assert sem["sem_negocio"] is True
+
+    def test_rolagem_do_di_vem_marcada(self):
+        """O vencimento mais perto de 252 dias uteis muda de Z27 para F28."""
+        linhas = []
+        for dia in ("2026-12-01", "2026-12-30"):
+            for venc in ("Z27", "F28"):
+                linhas.append({**linha(dia, venc, 88000.0, 10, codigo="DI1"), "taxa": 13.4})
+        serie = build_site.di_front_rate_series(frame(*linhas))
+        assert vencs(serie) == ["Z27", "F28"]
+        assert "rolagem" not in serie[0]
+        assert serie[1]["rolagem"] is True
 
 
 # --------------------------------------------------------------------------- #

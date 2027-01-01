@@ -39,6 +39,9 @@ def fetch_series(code: int, start: dt.date, end: dt.date, retries: int = 3) -> p
         for attempt in range(retries):
             try:
                 r = requests.get(URL.format(code=code), params=params, timeout=60)
+                if r.status_code == 404:  # o SGS responde assim a intervalo sem dado
+                    data = []
+                    break
                 r.raise_for_status()
                 data = r.json()
                 break
@@ -50,8 +53,12 @@ def fetch_series(code: int, start: dt.date, end: dt.date, retries: int = 3) -> p
         if data:
             frames.append(pd.DataFrame(data))
         d = dt.date(d.year + 1, 1, 1)
+    # Um pedaco vazio e normal: em 01/01/2027 o de 2027 ainda nao tinha dado, e
+    # trata-lo como falha descartava tambem o de 2026 (o IPCA de dezembro so
+    # entraria em fevereiro). Tudo vazio e problema: `start` recua 10 dias do
+    # ultimo dado gravado, entao sempre ha o que devolver.
     if not frames:
-        return pd.DataFrame(columns=["date", "value"])
+        raise RuntimeError(f"serie {code} sem nenhum dado de {start} a {end}")
     df = pd.concat(frames, ignore_index=True)
     df["date"] = pd.to_datetime(df["data"], format="%d/%m/%Y").dt.strftime("%Y-%m-%d")
     df["value"] = pd.to_numeric(df["valor"].astype(str).str.replace(",", "."), errors="coerce")
