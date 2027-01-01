@@ -19,6 +19,11 @@ export function numero(valor: number | null | undefined, casas = 2): string {
   return nf.format(valor);
 }
 
+/** Casas do NIVEL: taxa e ajustada com 3 na B3 (mesma regra do e-mail). */
+export function casasDoNivel(varUnit: 'bps' | 'pct'): number {
+  return varUnit === 'bps' ? 3 : 2;
+}
+
 /** Data ISO (AAAA-MM-DD) -> DD/MM/AAAA. Nao usa Date: evita fuso. */
 export function data(iso: string | null | undefined): string {
   if (!iso) return '—';

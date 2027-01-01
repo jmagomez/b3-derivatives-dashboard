@@ -127,7 +127,7 @@ def completa_buracos(df: pd.DataFrame, encerrado, hoje: dt.date, buscar=busca) -
         try:
             oficial = buscar(coluna, inicio, hoje)
         except Exception as exc:  # noqa: BLE001
-            print(f"[fechamento_oficial] {coluna}: {type(exc).__name__}", file=sys.stderr)
+            print(f"[fechamento_oficial] {coluna}: {type(exc).__name__}: {exc}", file=sys.stderr)
             continue
         gravados = df.loc[recente & df[coluna].notna(), ["date", coluna]].itertuples(index=False)
         desvios = [abs(oficial[d] / v - 1) for d, v in gravados if d in oficial]

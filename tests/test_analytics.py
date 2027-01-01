@@ -217,7 +217,7 @@ def test_correlacao_perfeita_e_inversa_e_ignora_fim_de_semana():
     assert c["matriz"][0][1] == pytest.approx(1.0, abs=1e-3)
     assert c["matriz"][0][2] < -0.99
     for d in (c["inicio"], c["fim"]):
-        assert pd.Timestamp(d).dayofweek < 5
+        assert pd.Timestamp(d).day_of_week < 5
 
 
 def test_correlacao_sem_amostra_suficiente_devolve_none():

@@ -58,7 +58,9 @@ def fetch_range(start: dt.date, end: dt.date, session=None, retries: int = 3) ->
                 data = r.json().get("response", {}).get("data", [])
                 break
             except Exception as e:  # noqa: BLE001
-                last_err = e
+                # So o tipo e o status: o texto da excecao traz a URL, com a chave.
+                status = getattr(getattr(e, "response", None), "status_code", None)
+                last_err = f"{type(e).__name__}{f' HTTP {status}' if status else ''}"
                 time.sleep(3 * (attempt + 1))
         else:
             raise RuntimeError(f"Falha ao baixar EIA offset={offset}: {last_err}")
@@ -68,6 +70,17 @@ def fetch_range(start: dt.date, end: dt.date, session=None, retries: int = 3) ->
         offset += length
         time.sleep(0.3)
     return rows
+
+
+def mescla(antigo: pd.DataFrame, novo: pd.DataFrame) -> pd.DataFrame:
+    """Junta por CELULA: o valor novo prevalece, e o vazio nunca apaga o gravado.
+
+    Trocar a linha inteira da data apagava o Brent ja gravado quando a EIA devolvia
+    so o WTI daquele dia. E a mesma regra de `fetch_markets.mescla`.
+    """
+    junto = novo.set_index("date").combine_first(antigo.set_index("date"))
+    colunas = [c for c in SERIES.values() if c in junto.columns]
+    return junto[colunas].sort_index().rename_axis("date").reset_index()
 
 
 def update(start=dt.date(2020, 1, 1), end=None):
@@ -105,14 +118,7 @@ def update(start=dt.date(2020, 1, 1), end=None):
         index="date", columns="serie", values="value", aggfunc="last"
     ).reset_index()
 
-    if not old.empty:
-        combined = (
-            pd.concat([old, pivot], ignore_index=True)
-            .drop_duplicates(subset="date", keep="last")
-            .sort_values("date")
-        )
-    else:
-        combined = pivot.sort_values("date")
+    combined = pivot.sort_values("date") if old.empty else mescla(old, pivot)
 
     os.makedirs(os.path.dirname(CSV_PATH), exist_ok=True)
     combined.to_csv(CSV_PATH, index=False)

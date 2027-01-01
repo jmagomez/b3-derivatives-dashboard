@@ -44,7 +44,7 @@ export interface Quote {
    */
   rolagem?: boolean | undefined;
   /**
-   * O ajuste repetiu o do pregao anterior: o contrato nao negociou. A data de
+   * Sem volume e com o ajuste do pregao anterior: o contrato nao negociou. A data de
    * referencia e a de hoje; o preco e eco de outro dia.
    */
   sem_negocio?: boolean | undefined;

@@ -1,8 +1,9 @@
+import { Repeat } from 'lucide-react';
 import type { Quote, SeriePonto } from '@/types/dashboard';
 import { Card } from '@/components/ui/card';
 import { Sparkline } from '@/components/charts/sparkline';
 import { VariationBadge } from '@/components/features/summary-grid/variation-badge';
-import { numero, data as fmtData } from '@/lib/formatters';
+import { casasDoNivel, numero, data as fmtData } from '@/lib/formatters';
 import { direcao } from '@/lib/variation';
 
 const JANELA = 20; // ~1 mes de pregoes
@@ -23,6 +24,7 @@ interface Props {
  * uma alta de 0,2 bp num mes de queda nao deve pintar o mini-grafico de verde.
  */
 export function AnchorCard({ quote, serie }: Props) {
+  const casas = casasDoNivel(quote.var_unit);
   const janela = serie?.slice(-JANELA) ?? [];
   const valores = janela.map((p) => p.value);
   const dir =
@@ -45,7 +47,7 @@ export function AnchorCard({ quote, serie }: Props) {
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
         <div>
           <div className="font-mono text-3xl font-semibold tabular-nums leading-none">
-            {numero(quote.value)}
+            {numero(quote.value, casas)}
           </div>
           <div className="mt-1 text-xs text-muted">{quote.unit}</div>
         </div>
@@ -60,14 +62,25 @@ export function AnchorCard({ quote, serie }: Props) {
             rotulo={`${quote.label}: ${valores.length} pregões`}
           />
           <div className="flex justify-between text-[11px] text-muted">
-            <span className="font-mono tabular-nums">mín. {numero(min)}</span>
+            <span className="font-mono tabular-nums">mín. {numero(min, casas)}</span>
             <span>{valores.length} pregões</span>
-            <span className="font-mono tabular-nums">máx. {numero(max)}</span>
+            <span className="font-mono tabular-nums">máx. {numero(max, casas)}</span>
           </div>
         </>
       )}
 
-      <div className="text-xs text-muted">Ref.: {fmtData(quote.date)}</div>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+        <span>Ref.: {fmtData(quote.date)}</span>
+        {quote.rolagem && (
+          <span
+            className="inline-flex items-center gap-1 rounded bg-accent/10 px-1.5 py-0.5 text-accent"
+            title="O vencimento de referência mudou neste pregão. A variação compara o mesmo vencimento contra o fechamento anterior dele."
+          >
+            <Repeat aria-hidden className="h-3 w-3" />
+            rolagem de vencimento
+          </span>
+        )}
+      </div>
     </Card>
   );
 }

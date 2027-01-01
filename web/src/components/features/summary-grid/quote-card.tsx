@@ -1,7 +1,7 @@
 import { Clock, Minus, Repeat } from 'lucide-react';
 import type { Quote } from '@/types/dashboard';
 import { Card } from '@/components/ui/card';
-import { numero, data as fmtData, diasUteisEntre } from '@/lib/formatters';
+import { casasDoNivel, numero, data as fmtData, diasUteisEntre } from '@/lib/formatters';
 import { VariationBadge } from './variation-badge';
 
 interface Props {
@@ -23,7 +23,7 @@ export function QuoteCard({ quote, ancora }: Props) {
       </div>
 
       <div className="font-mono text-2xl font-semibold tabular-nums">
-        {numero(quote.value)}
+        {numero(quote.value, casasDoNivel(quote.var_unit))}
         <span className="ml-1 text-xs font-normal text-muted">{quote.unit}</span>
       </div>
 
@@ -32,7 +32,7 @@ export function QuoteCard({ quote, ancora }: Props) {
       <div className="mt-1 text-xs text-muted">Ref.: {fmtData(quote.date)}</div>
 
       {quote.sem_negocio && (
-        // Ajuste identico ao do pregao anterior: o contrato nao negociou. A
+        // Sem volume e com o ajuste do pregao anterior: o contrato nao negociou. A
         // data de referencia e de hoje e o preco e de outro dia -- sem este
         // selo, "0,00%" parece estabilidade quando e ausencia de mercado.
         <div
