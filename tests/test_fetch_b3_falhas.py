@@ -101,6 +101,13 @@ def test_arquivo_indisponivel_nao_consome_retentativas():
     assert sess.chamadas == 1
 
 
+def test_dia_sem_pregao_responde_400_e_nao_consome_retentativas():
+    sess = SessaoFake(RespFake(status=400))
+    with pytest.raises(fetch_b3.ArquivoIndisponivel):
+        fetch_b3.fetch_day(DIA, session=sess, retries=3)
+    assert sess.chamadas == 1
+
+
 def test_csv_ilegivel_e_avisado_e_nao_some(tmp_path, monkeypatch, capsys):
     """Antes um `pass` engolia o erro, e o historico do ano parecia nao existir."""
     (tmp_path / "2025.csv").write_text("date,codigo\n2025-12-30,DI1\n2025-12-30,DOL\n")
