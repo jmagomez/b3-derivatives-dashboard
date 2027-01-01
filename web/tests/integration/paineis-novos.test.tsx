@@ -73,8 +73,9 @@ describe('PainelRisco', () => {
     // Ate 01/01/2027 a linha mostrava o Sharpe ao lado de "n/a em R$/US$".
     render(envolve(<PainelRisco />));
     const tabela = await screen.findByRole('table', { name: /Retorno, volatilidade/ });
-    const linha = within(tabela).getByRole('row', { name: /^Dólar/ });
-    expect(within(linha).getByText(/p\.p\.$/)).toBeInTheDocument();
+    const linha = within(tabela).getByRole('row', { name: /PTAX venda/ });
+    expect(within(linha).getByText('-11,25 p.p.')).toBeInTheDocument();
+    expect(within(linha).getByText('-0,77')).toBeInTheDocument();
     expect(within(linha).queryByText(/n\/a/)).toBeNull();
   });
 
