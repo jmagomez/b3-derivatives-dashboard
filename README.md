@@ -80,15 +80,15 @@ Não se exige os nove contratos: há pregões reais sem IND ou SJC (contrato sem
 
 ### Qual vencimento o painel mostra
 
-Um futuro tem uma dezena de vencimentos em aberto, e exibir "o primeiro" não é neutro: em 17/12/2026 o milho aparecia em F27, com 4.011 contratos em aberto, enquanto a liquidez já estava em H27, com 10.601; boi gordo e café apareciam no vencimento de dezembro, que não negociava — o ajuste repetia o do dia anterior e o painel publicava "+0,00%" com a data do último pregão. Data certa, preço de outro dia.
+Um futuro tem uma dezena de vencimentos em aberto, e exibir "o primeiro" não é neutro: em 17/12/2026 o milho aparecia em F27, com 4.011 contratos negociados, enquanto a liquidez já estava em H27, com 10.601; boi gordo e café apareciam no vencimento de dezembro, que não negociava — o ajuste repetia o do dia anterior e o painel publicava "+0,00%" com a data do último pregão. Data certa, preço de outro dia.
 
 A regra atual (`scripts/build_site.py:serie_referencia`) tem três partes:
 
 1. **fora o vencimento do mês corrente** — é a convenção dos índices de commodity (GSCI, BCOM): sai-se do contrato antes do mês de entrega, onde a liquidez evapora e o preço passa a refletir logística de entrega física;
-2. **entre os que sobram, o de maior posição em aberto média das últimas 10 sessões** — e não a do dia: em contrato fino a posição em aberto de dois vencimentos troca de lugar quase todo pregão, e medir o dia faria a soja trocar de contrato 32 vezes por ano em vez de 7;
+2. **entre os que sobram, o mais negociado na média das últimas 10 sessões** (o arquivo da B3 traz contratos negociados, não posição em aberto) — e não o do dia: em contrato fino o giro de dois vencimentos troca de lugar quase todo pregão, e medir o dia faria a soja trocar de contrato 32 vezes por ano em vez de 7;
 3. **margem de 20%** para o candidato tomar o lugar do que está em tela.
 
-O código do vencimento aparece ao lado do preço, e o pregão da rolagem vem marcado no card e no e-mail. A média amortece o ruído, não imuniza: um único dia com posição em aberto várias vezes maior ainda é capaz de virar a janela.
+O código do vencimento aparece ao lado do preço, e o pregão da rolagem vem marcado no card e no e-mail. A média amortece o ruído, não imuniza: um único dia com giro várias vezes maior ainda é capaz de virar a janela.
 
 **A variação d/d nunca atravessa uma rolagem.** No dia em que o vencimento muda, o fechamento de hoje é comparado com o fechamento **do mesmo vencimento** no pregão anterior. A diferença entre dois vencimentos é spread — carrego, base, sazonalidade agrícola —, não retorno de ninguém. Sem contrapartida no pregão anterior (contrato recém-listado), a variação sai vazia, nunca zero. Na regra antiga, o Ibovespa futuro de 17/12/2026 foi publicado com **+2,91%** porque a série saltou de Z26 para G27; o contrato subiu **0,88%**.
 

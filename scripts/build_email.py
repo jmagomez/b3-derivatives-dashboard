@@ -62,7 +62,7 @@ def ref_html(it: dict) -> str:
     que publica atrasada. As duas marcas abaixo cobrem o caso oposto -- data em
     dia, numero enganoso:
 
-      sem negocio  o ajuste repetiu o do pregao anterior. Foi o que fazia o boi
+      sem negocio  nao negociou e repetiu o ajuste do pregao anterior. Foi o que fazia o boi
                    gordo sair com "+0,00%" e a data do ultimo pregao em
                    12/2026: contrato em vencimento, sem negocio, ajuste
                    herdado. Data certa, preco de outro dia.
@@ -158,7 +158,7 @@ def main():
   <h2 style="margin-bottom:4px">Derivativos B3 — fechamento de {fmt_date(last)}</h2>
   {aviso}
   <p style="color:#666;margin-top:0">Preços de ajuste dos principais contratos futuros (fonte: B3), mais índices globais e bitcoin (Yahoo). Cada linha mostra sua própria data de referência, pois as fontes (B3, BCB, EIA, Yahoo) publicam com atrasos diferentes.</p>
-  <p style="color:#666;margin-top:0;font-size:12px">O vencimento exibido é o de maior posição em aberto média das últimas 10 sessões, fora o que vence no mês corrente; "rolagem" marca o pregão em que ele mudou, e a variação compara sempre o MESMO vencimento. "Sem negócio" marca ajuste repetido do pregão anterior.</p>
+  <p style="color:#666;margin-top:0;font-size:12px">O vencimento exibido é o mais negociado, na média das últimas 10 sessões, fora o que vence no mês corrente; "rolagem" marca o pregão em que ele mudou, e a variação compara sempre o MESMO vencimento. "Sem negócio" marca contrato sem negociação no dia, com o ajuste do pregão anterior. O DI mostrado é o de prazo mais próximo de um ano.</p>
   <table style="border-collapse:collapse;width:100%;font-size:14px">
     <tr style="background:#f5f5f5">
       <th style="padding:6px 10px;text-align:left">Contrato</th>

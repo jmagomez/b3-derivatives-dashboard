@@ -78,11 +78,11 @@ cálculo continuam no pipeline Python, que é a parte auditada.
     e-mail lê e marca a linha em vermelho. Dado de fonte mais lenta (EIA) aparece com a **própria**
     data e o atraso explícito, nunca com a data do título.
 11. **O vencimento exibido é o de referência, e a variação não atravessa rolagem.**
-    `build_site.serie_referencia` escolhe, a cada pregão, o vencimento de maior posição em
-    aberto **média das últimas `JANELA_LIQUIDEZ` sessões**, excluindo o que vence no mês
+    `build_site.serie_referencia` escolhe, a cada pregão, o vencimento mais negociado na
+    **média das últimas `JANELA_LIQUIDEZ` sessões** (`contratos` é quantidade negociada, não posição em aberto), excluindo o que vence no mês
     corrente, e só troca quando o candidato supera o atual por `MARGEM_ROLAGEM`. No dia da
     troca, `variacao_no_mesmo_venc` compara o contrato de hoje com o fechamento **dele** no
-    pregão anterior: a diferença entre dois vencimentos é spread, não retorno. Sem
+    pregão anterior (o DI em **taxa**, via `row_rate`; o `ajuste_atual` dele é PU): a diferença entre dois vencimentos é spread, não retorno. Sem
     contrapartida, a variação é `None` — nunca zero.
 
 ## Workflows
@@ -148,12 +148,12 @@ commitando em `data/` ao mesmo tempo é a forma mais rápida de perder históric
   da B3: 1 dia". O front recalcula a idade no navegador (`web/src/lib/frescor.ts`) e separa os dois
   diagnósticos — fonte parada (problema na origem) e publicação travada (problema na entrega).
 - **Primeiro vencimento não é o vencimento de referência.** Em 17/12/2026 o milho aparecia em F27,
-  com 4.011 contratos em aberto, enquanto a liquidez estava em H27, com 10.601; boi gordo e café
+  com 4.011 contratos negociados, enquanto a liquidez estava em H27, com 10.601; boi gordo e café
   apareciam no vencimento de dezembro, que não negociava — ajuste repetido do dia anterior, e o
   painel publicando "+0,00%" com a data do último pregão.
 - **Liquidez do dia oscila demais para decidir rolagem.** Medir pelo pregão fazia a soja trocar de
   contrato 32 vezes por ano; pela média de 10 pregões, 7. A média amortece o pico, não imuniza:
-  um dia com posição em aberto várias vezes maior ainda vira a janela.
+  um dia com giro várias vezes maior ainda vira a janela.
 - **Comparar fechamentos de vencimentos diferentes publica spread como retorno.** O Ibovespa
   futuro de 17/12/2026 saiu com **+2,91%** porque a série saltou de Z26 para G27; o contrato subiu
   **0,88%**.

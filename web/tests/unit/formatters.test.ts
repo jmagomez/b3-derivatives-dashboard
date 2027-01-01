@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { numero, data, diasUteisEntre } from '@/lib/formatters';
+import { casasDoNivel, numero, data, diasUteisEntre } from '@/lib/formatters';
 
 describe('data', () => {
   it('converte ISO para pt-BR sem passar por Date (evita fuso)', () => {
@@ -16,6 +16,10 @@ describe('numero', () => {
   });
   it('null nao vira zero', () => {
     expect(numero(null)).toBe('—');
+  });
+  it('taxa sai com as 3 casas do ajuste da B3, preco com 2', () => {
+    expect(numero(13.357, casasDoNivel('bps'))).toBe('13,357');
+    expect(numero(5676.8, casasDoNivel('pct'))).toBe('5.676,80');
   });
 });
 
