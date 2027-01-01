@@ -34,8 +34,9 @@ export function Metodologia() {
         <div>
           <dt className="font-medium">Drawdown</dt>
           <dd className="text-muted">
-            Queda sobre o máximo acumulado dentro da janela de 12 meses, em preços de fechamento. O
-            máximo verdadeiro pode ter ocorrido antes da janela.
+            Queda sobre o máximo acumulado, em preços de fechamento. Na tabela, o máximo é o da
+            janela de 12 meses: a distância de hoje até ele e, entre parênteses, a pior da janela.
+            Nos gráficos, é o de toda a série, desde 2020.
           </dd>
         </div>
         <div>

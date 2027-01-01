@@ -132,7 +132,7 @@ export function PainelRisco() {
           titulo={`Drawdown — ${NOME_ATIVO[chave] ?? chave}`}
           unidade="%"
           serie={serie}
-          nota="sobre o máximo acumulado dos últimos 12 meses, em fechamentos"
+          nota="sobre o máximo de toda a série, desde 2020, em fechamentos"
         />
       ))}
 

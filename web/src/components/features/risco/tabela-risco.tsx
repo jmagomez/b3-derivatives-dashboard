@@ -47,7 +47,8 @@ export function TabelaRisco({ linhas, cdiRet }: Props) {
               Vol 12m
             </th>
             <th scope="col" className="px-3 py-2 text-right font-medium">
-              DD 12m
+              Drawdown 12m
+              <span className="block font-normal normal-case">hoje (pior)</span>
             </th>
             <th scope="col" className="px-3 py-2 text-right font-medium">
               Excesso CDI 12m
@@ -77,11 +78,16 @@ export function TabelaRisco({ linhas, cdiRet }: Props) {
               <td className="px-3 py-2 text-right tabular-nums">{pct(l.vol['12M'], 1)}</td>
               <td className="px-3 py-2 text-right">
                 <Sinalizado v={l.dd12m?.atual}>{pct(l.dd12m?.atual, 1)}</Sinalizado>
+                {l.dd12m && (
+                  <span className="ml-1 text-xs tabular-nums text-muted">
+                    ({pct(l.dd12m.max, 1)})
+                  </span>
+                )}
               </td>
               <td className="px-3 py-2 text-right">
-                {l.moeda === 'R$' ? (
-                  <Sinalizado v={l.excesso_cdi?.['12M']}>
-                    {l.excesso_cdi?.['12M'] === null || l.excesso_cdi?.['12M'] === undefined
+                {l.excesso_cdi ? (
+                  <Sinalizado v={l.excesso_cdi['12M']}>
+                    {l.excesso_cdi['12M'] === null || l.excesso_cdi['12M'] === undefined
                       ? '—'
                       : `${numero(Number(l.excesso_cdi['12M'].toFixed(2)))} p.p.`}
                   </Sinalizado>

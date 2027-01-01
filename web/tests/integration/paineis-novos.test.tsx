@@ -69,6 +69,20 @@ describe('PainelRisco', () => {
     expect(within(tabela).getAllByText(/n\/a em US\$/).length).toBeGreaterThan(0);
   });
 
+  it('o dolar tem excesso e Sharpe: os dois saem contra o CDI', async () => {
+    // Ate 01/01/2027 a linha mostrava o Sharpe ao lado de "n/a em R$/US$".
+    render(envolve(<PainelRisco />));
+    const tabela = await screen.findByRole('table', { name: /Retorno, volatilidade/ });
+    const linha = within(tabela).getByRole('row', { name: /^Dólar/ });
+    expect(within(linha).getByText(/p\.p\.$/)).toBeInTheDocument();
+    expect(within(linha).queryByText(/n\/a/)).toBeNull();
+  });
+
+  it('o grafico de drawdown diz de quando e o maximo', async () => {
+    render(envolve(<PainelRisco />));
+    expect((await screen.findAllByText(/máximo de toda a série, desde 2020/)).length).toBe(4);
+  });
+
   it('mostra as duas janelas de correlacao com o n de cada uma', async () => {
     render(envolve(<PainelRisco />));
     expect(await screen.findByRole('table', { name: /3 meses/ })).toBeInTheDocument();
