@@ -117,3 +117,12 @@ def test_csv_ilegivel_e_avisado_e_nao_some(tmp_path, monkeypatch, capsys):
     saida = capsys.readouterr().out
     assert "::warning::data/ajustes/2026.csv" in saida
     assert "2025.csv" not in saida
+
+
+def test_coleta_se_identifica_como_robo():
+    """Ate 02/01/2027 o coletor se apresentava a B3 como Windows/Mozilla."""
+    agente = fetch_b3.HEADERS["User-Agent"]
+    assert (
+        agente.startswith("b3-derivatives-dashboard/") and "https://github.com/jmagomez/" in agente
+    )
+    assert "Referer" not in fetch_b3.HEADERS
