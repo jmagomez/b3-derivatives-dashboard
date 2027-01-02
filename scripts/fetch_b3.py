@@ -22,10 +22,10 @@ import requests
 
 BASE = "https://arquivos.b3.com.br/api/download"
 SITE = "https://arquivos.b3.com.br/"
+# O coletor diz quem e; nada que imite navegador.
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+    "User-Agent": "b3-derivatives-dashboard/1.0 (+https://github.com/jmagomez/b3-derivatives-dashboard)",
     "Accept": "application/json, text/plain, */*",
-    "Referer": SITE,
 }
 # Assinatura do TradeInformationConsolidatedFile: a 1a linha e o status do arquivo
 # e a 2a e o cabecalho das colunas. Serve para separar "a B3 devolveu o CSV" de
